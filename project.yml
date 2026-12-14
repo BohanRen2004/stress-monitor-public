@@ -1,0 +1,148 @@
+# Generate the Xcode project with XcodeGen:
+#   brew install xcodegen && xcodegen generate
+name: StressMonitor
+options:
+  bundleIdPrefix: io.github.bohanren2004
+  developmentLanguage: en
+  deploymentTarget:
+    iOS: "17.0"
+    watchOS: "10.0"
+  createIntermediateGroups: true
+
+packages:
+  StressCore:
+    path: Packages/StressCore
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.10.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # Filled in by the TestFlight workflow from the APPLE_TEAM_ID repository variable.
+    DEVELOPMENT_TEAM: ""
+    # The one place the app's identity is set. Every bundle ID, the App Group
+    # and the Watch's companion ID derive from these two.
+    APP_BUNDLE_ID: io.github.bohanren2004.stressmonitor
+    APP_GROUP_ID: group.io.github.bohanren2004.stressmonitor
+
+targets:
+  # iPhone app. Builds the 30-day baseline and sends it to the Watch.
+  StressMonitor:
+    type: application
+    platform: iOS
+    scheme:
+      testTargets: [StressMonitorUITests]
+    sources:
+      - StressMonitor
+      - Shared
+    dependencies:
+      - package: StressCore
+      - sdk: HealthKit.framework
+      - target: StressMonitorWatch
+    entitlements:
+      path: StressMonitor/StressMonitor.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+        # Used by the hidden diagnostics mode to measure background delivery.
+        com.apple.developer.healthkit.background-delivery: true
+    info:
+      path: StressMonitor/Info.plist
+      properties:
+        CFBundleDisplayName: StressMonitor
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AppGroupID: $(APP_GROUP_ID)
+        # No custom encryption: skips the export compliance question on upload.
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        UIRequiredDeviceCapabilities: [healthkit]
+        # The app never writes to Health; App Store validation still expects the string.
+        NSHealthUpdateUsageDescription: "StressMonitor does not write any data to Health."
+        NSHealthShareUsageDescription: "StressMonitor reads your heart rate variability, heart rate, resting heart rate and workouts to estimate physiological stress compared with your own baseline. It also reads sleep, all-day heart rate, respiratory rate, steps, exercise minutes, cardio fitness, age and sex for recovery, strain, sleep and body age, and shows your ECG recordings and blood pressure readings. Your data stays on your devices."
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
+  # Simulator test of the diagnostics mode against the real HealthKit store
+  # (.github/workflows/healthkit-simulator.yml). Not part of the shipped app.
+  StressMonitorUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - StressMonitorUITests
+    dependencies:
+      - target: StressMonitor
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+
+  # Watch app (single-target watchOS app, embedded in the iPhone app).
+  StressMonitorWatch:
+    type: application
+    platform: watchOS
+    scheme: {}
+    sources:
+      - StressMonitorWatch
+      - Shared
+    dependencies:
+      - package: StressCore
+      - sdk: HealthKit.framework
+      - target: StressMonitorWatchWidgets
+    entitlements:
+      path: StressMonitorWatch/StressMonitorWatch.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+        com.apple.developer.healthkit.background-delivery: true
+        com.apple.security.application-groups: [$(APP_GROUP_ID)]
+    info:
+      path: StressMonitorWatch/Info.plist
+      properties:
+        CFBundleDisplayName: Stress
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: $(APP_BUNDLE_ID)
+        AppGroupID: $(APP_GROUP_ID)
+        NSHealthShareUsageDescription: "StressMonitor reads your heart rate variability, heart rate, resting heart rate, workouts and sleep to estimate physiological stress compared with your own baseline, and your steps and time in daylight for today's overview. Your data stays on your devices."
+        NSHealthUpdateUsageDescription: "StressMonitor does not write any data to Health."
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).watchkitapp
+        TARGETED_DEVICE_FAMILY: "4"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
+  # Watch face complications (WidgetKit).
+  StressMonitorWatchWidgets:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - StressMonitorWatchWidgets
+      - Shared/Core
+      - Shared/Localization
+    dependencies:
+      - package: StressCore
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    entitlements:
+      path: StressMonitorWatchWidgets/StressMonitorWatchWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [$(APP_GROUP_ID)]
+    info:
+      path: StressMonitorWatchWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Stress
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AppGroupID: $(APP_GROUP_ID)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).watchkitapp.widgets
+        TARGETED_DEVICE_FAMILY: "4"

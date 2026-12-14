@@ -1,0 +1,136 @@
+# Windows has no Xcode, so every push is compiled on a GitHub-hosted Mac.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A newer push to the same pull request cancels the older run, which nobody
+# needs any more. Runs on main and manual runs are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Check Chinese translations
+        run: python3 scripts/check_strings.py
+
+      - name: Test scoring algorithm (StressCore)
+        run: swift test --package-path Packages/StressCore
+
+      # The expected numbers in SleepAwareTests.swift come from a second
+      # implementation of the rules. This checks it still produces them, and
+      # that the replay script built on it still reads the diagnostics export.
+      - name: Check the Python mirror of the scoring rules
+        run: |
+          python3 validation/mirror/check_expectations.py
+          python3 validation/mirror/replay.py --demo
+
+      - name: Test diagnostics statistics and CSV
+        run: |
+          swiftc -D DEBUG -o "$RUNNER_TEMP/diagnostics-tests" \
+            Shared/Diagnostics/DiagnosticsModels.swift \
+            Shared/Diagnostics/DiagnosticsCSV.swift \
+            Shared/Diagnostics/DiagnosticsDemo.swift \
+            Tests/Diagnostics/main.swift
+          "$RUNNER_TEMP/diagnostics-tests"
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build iOS app for Simulator
+        run: |
+          xcodebuild build \
+            -project StressMonitor.xcodeproj \
+            -scheme StressMonitor \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Build Watch app and complications for Simulator
+        run: |
+          xcodebuild build \
+            -project StressMonitor.xcodeproj \
+            -scheme StressMonitorWatch \
+            -destination 'generic/platform=watchOS Simulator' \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO
+
+      # Demo data only exists in Debug, so Release catches code that forgot an
+      # `#if DEBUG` around it.
+      - name: Build all targets in Release
+        run: |
+          for scheme in StressMonitor:iOS StressMonitorWatch:watchOS; do
+            xcodebuild build \
+              -project StressMonitor.xcodeproj \
+              -scheme "${scheme%%:*}" \
+              -destination "generic/platform=${scheme##*:} Simulator" \
+              -configuration Release \
+              CODE_SIGNING_ALLOWED=NO -quiet
+          done
+
+  # Newest Xcode on the newest runner: App Store Connect only accepts uploads
+  # built with a recent SDK, so TestFlight builds will use this setup.
+  build-latest-xcode:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+          xcodebuild -showsdks | grep -E "iphoneos|watchos"
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build iOS app for Simulator
+        run: |
+          xcodebuild build \
+            -project StressMonitor.xcodeproj \
+            -scheme StressMonitor \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Build Watch app for Simulator
+        run: |
+          xcodebuild build \
+            -project StressMonitor.xcodeproj \
+            -scheme StressMonitorWatch \
+            -destination 'generic/platform=watchOS Simulator' \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO
+
+      # The same build TestFlight gets, minus signing: real-device SDK,
+      # Release, then check embedding, IDs, usage strings and entitlements.
+      - name: Build for device (Release, unsigned) and verify the bundle
+        run: |
+          xcodebuild build \
+            -project StressMonitor.xcodeproj \
+            -scheme StressMonitor \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            -derivedDataPath build \
+            CURRENT_PROJECT_VERSION=42 \
+            CODE_SIGNING_ALLOWED=NO -quiet
+          python3 scripts/verify_bundle.py build/Build/Products/Release-iphoneos/StressMonitor.app --build 42

@@ -1,0 +1,4 @@
+/* Simplified Chinese Info.plist strings */
+"CFBundleDisplayName" = "压力监测";
+"NSHealthShareUsageDescription" = "StressMonitor 读取你的心率变异性、心率、静息心率和运动记录，与你自己的基线比较来估算生理压力；还会读取睡眠、全天心率、呼吸频率、步数、心肺适能、年龄和性别，用于计算恢复、负荷、睡眠和身体年龄，并显示你的心电图记录和血压读数。数据只保存在你的设备上。";
+"NSHealthUpdateUsageDescription" = "StressMonitor 不会向“健康”写入任何数据。";

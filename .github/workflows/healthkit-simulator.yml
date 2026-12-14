@@ -1,0 +1,201 @@
+# Runs the hidden diagnostics mode against the iPhone Simulator's real
+# HealthKit store, and the Watch → iPhone log transfer between paired
+# Simulators. No device or Apple account needed. What it cannot test: how
+# often a real Watch writes HRV, background wake-ups and locked-phone reads.
+#
+# 1. StressMonitorUITests launches the app with -seedHealth YES: the app writes
+#    known HRV / heart rate / resting HR / workout samples into Health, the test
+#    taps the permission sheet, diagnostics recording reads them back through
+#    the real queries, and the app exports its log to Documents/seed.
+# 2. scripts/verify_seed.py compares the log and CSV with what was written.
+# 3. The Watch Simulator sends its (demo) diagnostics log to the iPhone over
+#    WatchConnectivity; the iPhone must receive and show it.
+# Screenshots and the report go to the `screenshots` branch, folder
+# <branch>-healthkit, and to the run's artifacts.
+name: HealthKit Simulator
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  APP_ID: io.github.bohanren2004.stressmonitor
+
+# A newer push to the same pull request cancels the older run, which nobody
+# needs any more. Runs on main and manual runs are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  healthkit:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          xcodebuild -version
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Pick a paired iPhone and Watch Simulator
+        run: |
+          xcrun simctl list -j pairs > pairs.json
+          xcrun simctl list -j devices available > devices.json
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          import json, subprocess
+          runtimes = json.load(open("devices.json"))["devices"]
+          devices = {d["udid"]: (d["name"], rt) for rt, ds in runtimes.items() for d in ds}
+          pairs = json.load(open("pairs.json"))["pairs"]
+          best = None
+          for p in pairs.values():
+              phone, watch = p["phone"]["udid"], p["watch"]["udid"]
+              if phone in devices and watch in devices:
+                  key = (devices[phone][1], devices[watch][1])
+                  if best is None or key > best[0]:
+                      best = (key, phone, watch)
+          if best is None:
+              def newest(prefix, name):
+                  for rt, ds in sorted(runtimes.items(), reverse=True):
+                      if prefix in rt:
+                          for d in ds:
+                              if d["name"].startswith(name):
+                                  return d["udid"]
+                  raise SystemExit(f"no {name} simulator")
+              phone, watch = newest("iOS", "iPhone"), newest("watchOS", "Apple Watch")
+              subprocess.run(["xcrun", "simctl", "pair", watch, phone], check=True)
+              best = (None, phone, watch)
+          _, phone, watch = best
+          print(f"PHONE={phone}")
+          print(f"WATCH={watch}")
+          print(f"PHONE_NAME={devices[phone][0]} ({devices[phone][1].rsplit('.', 1)[-1]})")
+          print(f"WATCH_NAME={devices[watch][0]} ({devices[watch][1].rsplit('.', 1)[-1]})")
+          PY
+
+      - name: Boot the iPhone Simulator
+        run: |
+          echo "iPhone: $PHONE_NAME, Watch: $WATCH_NAME"
+          xcrun simctl boot "$PHONE"
+          xcrun simctl bootstatus "$PHONE" -b
+          xcrun simctl status_bar "$PHONE" override --time 9:41 --batteryState charged --batteryLevel 100
+
+      # Ad-hoc signed (not CODE_SIGNING_ALLOWED=NO): HealthKit refuses an app
+      # whose entitlements were not signed in, even in the Simulator.
+      - name: Seed Health and record diagnostics (UI test)
+        env:
+          TEST_RUNNER_SEED_OUTPUT: ${{ github.workspace }}/out/shots
+        run: |
+          mkdir -p out/shots
+          xcodebuild test \
+            -project StressMonitor.xcodeproj \
+            -scheme StressMonitor \
+            -destination "id=$PHONE" \
+            -configuration Debug \
+            -derivedDataPath build \
+            -only-testing:StressMonitorUITests \
+            -resultBundlePath out/HealthSeed.xcresult \
+            CODE_SIGN_IDENTITY=- 2>&1 | tee out/uitest.log | grep -E "Test Case|error|failed|passed|\*\*" || true
+          grep -q "Test Suite 'HealthSeedUITests' passed" out/uitest.log || grep -q "TEST SUCCEEDED" out/uitest.log
+
+      - name: Collect the diagnostics export
+        if: always()
+        run: |
+          container=$(xcrun simctl get_app_container "$PHONE" "$APP_ID" data)
+          echo "container: $container"
+          ls -la "$container/Documents/seed" || echo "no seed output"
+          mkdir -p out/seed
+          cp -R "$container/Documents/seed/." out/seed/ 2>/dev/null || true
+          cp "$container/Library/Application Support/Diagnostics/log.json" out/seed/recorder-log.json 2>/dev/null || true
+
+      - name: Build the Watch app for the paired Watch Simulator
+        if: always()
+        run: |
+          xcodebuild build -project StressMonitor.xcodeproj -scheme StressMonitorWatch \
+            -destination "id=$WATCH" -configuration Debug -derivedDataPath build CODE_SIGN_IDENTITY=- -quiet
+
+      - name: Send the Watch log to the iPhone over WatchConnectivity
+        if: always()
+        run: |
+          xcrun simctl boot "$WATCH" || true
+          xcrun simctl bootstatus "$WATCH" -b
+          xcrun simctl install "$WATCH" build/Build/Products/Debug-watchsimulator/StressMonitorWatch.app
+          container=$(xcrun simctl get_app_container "$PHONE" "$APP_ID" data)
+          received="$container/Library/Application Support/Diagnostics/watch-log.json"
+          rm -f "$received"
+          # The iPhone app must be running to receive the file right away.
+          xcrun simctl terminate "$PHONE" "$APP_ID" || true
+          xcrun simctl launch "$PHONE" "$APP_ID" -tab settings -diagnostics YES
+          sleep 5
+          xcrun simctl launch "$WATCH" "$APP_ID.watchkitapp" -demo YES -diagnostics YES -sendLog YES
+          wcontainer=$(xcrun simctl get_app_container "$WATCH" "$APP_ID.watchkitapp" data)
+          for i in $(seq 1 180); do
+            [ -f "$received" ] && break
+            [ -f "$wcontainer/Documents/send-result.txt" ] && [ "$i" -gt 60 ] && break
+            sleep 1
+          done
+          sleep 5
+          xcrun simctl io "$WATCH" screenshot out/shots/watch-real-1-sent.png
+          cp "$wcontainer/Documents/send-result.txt" out/seed/watch-send-result.txt 2>/dev/null || true
+          echo "Watch send result: $(cat out/seed/watch-send-result.txt 2>/dev/null || echo '(none written)')"
+          if [ -f "$received" ]; then
+            echo "Watch log received after about $i s"
+            cp "$received" out/seed/watch-log.json
+          else
+            echo "::warning::the iPhone did not receive the Watch log"
+          fi
+          # Reopen diagnostics so the iPhone shows the real log plus the Watch comparison.
+          xcrun simctl terminate "$PHONE" "$APP_ID" || true
+          xcrun simctl launch "$PHONE" "$APP_ID" -tab settings -diagnostics YES -scroll sync
+          sleep 8
+          xcrun simctl io "$PHONE" screenshot out/shots/iphone-real-6-sync.png
+
+      - name: Verify what was recorded
+        if: always()
+        run: |
+          python3 scripts/verify_seed.py out/seed --watch-log out/seed/watch-log.json \
+            --watch-send-result out/seed/watch-send-result.txt --report out/report.md
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: healthkit-simulator
+          path: |
+            out/shots
+            out/seed
+            out/report.md
+            out/uitest.log
+            out/HealthSeed.xcresult
+
+      - name: Publish screenshots and report
+        if: always()
+        env:
+          SOURCE: ${{ github.head_ref || github.ref_name }}
+        run: |
+          folder="$(echo "$SOURCE" | tr '/' '-')-healthkit"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin screenshots || true
+          if git rev-parse --verify origin/screenshots >/dev/null 2>&1; then
+            git worktree add pub origin/screenshots
+            (cd pub && git checkout -B screenshots)
+          else
+            git worktree add --detach pub
+            (cd pub && git checkout --orphan screenshots && git rm -rf . >/dev/null)
+          fi
+          rm -rf "pub/$folder" && mkdir -p "pub/$folder"
+          cp out/shots/*.png "pub/$folder/" 2>/dev/null || true
+          cp out/report.md "pub/$folder/" 2>/dev/null || true
+          cp out/seed/*.csv out/seed/expected.json "pub/$folder/" 2>/dev/null || true
+          cd pub
+          git add -A
+          git commit -m "HealthKit Simulator results for $SOURCE (${GITHUB_SHA::7})" || exit 0
+          git push origin screenshots

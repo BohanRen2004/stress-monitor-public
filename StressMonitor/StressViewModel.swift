@@ -1,0 +1,155 @@
+import Foundation
+import Observation
+import StressCore
+
+@MainActor
+@Observable
+final class StressViewModel {
+    enum Phase: Equatable {
+        case idle
+        case loading
+        case unavailable(String)
+        /// Not enough history yet to know what "normal" is for this person.
+        case collecting(days: Int, needed: Int)
+        case noReadingToday
+        case ready
+        case failed(String)
+    }
+
+    private(set) var phase: Phase = .idle
+    private(set) var baseline: Baseline?
+    private(set) var todayScores: [StressScore] = []
+    /// Sleep so far today, shaded on the trend chart.
+    private(set) var todaySleep: [DateInterval] = []
+    /// Today's readings taken asleep, which are not scored.
+    private(set) var todayAsleepReadings = 0
+    private(set) var latestHeartRate: Double?
+    private(set) var todayRestingHR: Double?
+    private(set) var isDemo = false
+
+    var current: StressScore? { todayScores.last }
+
+    let baselineConfig = BaselineConfig()
+    private let health = HealthKitService.shared
+    private let scorer = StressScorer()
+    private let calendar = Calendar.current
+    private var loading: Task<Void, Never>?
+    private var loadedAt: Date?
+
+    /// Pull-to-refresh, the first appearance and returning to the app can all
+    /// ask at once; they share one load instead of racing each other.
+    func load() async {
+        if let loading { return await loading.value }
+        let task = Task { await performLoad() }
+        loading = task
+        await task.value
+        loading = nil
+    }
+
+    /// Reloads when the app comes back after a while, so the score is not
+    /// stuck on the reading from when the app was first opened.
+    func refreshIfStale(now: Date = .now) async {
+        guard !isDemo else { return }
+        guard let loadedAt else {
+            // The last load failed (for example Health was locked): try again.
+            if case .failed = phase { await load() }
+            return
+        }
+        if now.timeIntervalSince(loadedAt) > 10 * 60 || !calendar.isDate(loadedAt, inSameDayAs: now) {
+            await load()
+        }
+    }
+
+    private func performLoad() async {
+        guard health.isAvailable else {
+            phase = .unavailable(tr("Health data is not available on this device. Use an iPhone paired with an Apple Watch."))
+            return
+        }
+        if phase == .idle { phase = .loading }
+        isDemo = false
+
+        do {
+            // One sheet for the Stress and Today tabs together.
+            try await health.requestAuthorization(additional: TodayHealthService.readTypes)
+
+            let now = Date.now
+            let startOfToday = calendar.startOfDay(for: now)
+            let historyStart = calendar.date(byAdding: .day, value: -baselineConfig.windowDays, to: startOfToday)!
+
+            async let hrv = health.hrvSamples(from: historyStart, to: now)
+            async let restingHR = health.restingHRSamples(from: historyStart, to: now)
+            async let workouts = health.workouts(from: historyStart, to: now)
+            // Tells readings taken asleep from readings taken awake.
+            async let sleep = health.sleepSegments(from: historyStart, to: now)
+            async let heartRate = health.latestHeartRate(since: startOfToday)
+
+            try await apply(
+                hrv: hrv,
+                restingHR: restingHR,
+                workouts: workouts,
+                sleep: sleep,
+                latestHeartRate: heartRate?.bpm,
+                now: now
+            )
+            loadedAt = now
+        } catch {
+            phase = .failed(error.localizedDescription)
+        }
+    }
+
+    #if DEBUG
+    /// Synthetic data so the UI can be checked in the Simulator, which has no Apple Watch.
+    func loadDemo() {
+        let now = DemoData.clock(calendar: calendar)
+        let demo = DemoData.make(now: now, calendar: calendar)
+        isDemo = true
+        WellbeingLog.shared.loadDemo(now: now)
+        apply(hrv: demo.hrv, restingHR: demo.restingHR, workouts: [], sleep: demo.sleep, latestHeartRate: 78, now: now)
+    }
+    #endif
+
+    private func apply(
+        hrv: [HRVSample],
+        restingHR: [RestingHRSample],
+        workouts: [DateInterval],
+        sleep: [SleepSegment],
+        latestHeartRate: Double?,
+        now: Date
+    ) {
+        let analysis = StressAnalysis.analyze(
+            hrv: hrv,
+            restingHR: restingHR,
+            workouts: workouts,
+            sleep: sleep,
+            now: now,
+            baselineConfig: baselineConfig,
+            scorer: scorer,
+            calendar: calendar
+        )
+
+        self.latestHeartRate = latestHeartRate
+        todayRestingHR = analysis.todayRestingHR
+        baseline = analysis.baseline
+        todayScores = analysis.todayScores
+        todaySleep = analysis.todaySleep
+        todayAsleepReadings = analysis.todayAsleepReadings
+
+        switch analysis.status {
+        case .collecting(let days, let needed): phase = .collecting(days: days, needed: needed)
+        case .noReadingToday: phase = .noReadingToday
+        case .ready: phase = .ready
+        }
+
+        // The Watch keeps only recent Health data, so it scores against the
+        // phone's 30-day baseline of readings taken awake. Demo data is never sent.
+        if !isDemo, let baseline = analysis.baseline {
+            WatchSync.shared.send(BaselineTransfer(baseline: baseline, computedAt: now))
+            // Notifications score new readings against the same baseline.
+            PhoneNotifier.saveBaseline(BaselineTransfer(baseline: baseline, computedAt: now))
+        }
+        // For Siri and Shortcuts ("What's my stress?").
+        if !isDemo, let score = analysis.current, let baseline = analysis.baseline {
+            LatestStress.save(StressSnapshot(score: score, baseline: baseline))
+        }
+    }
+}

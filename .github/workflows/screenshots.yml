@@ -1,0 +1,178 @@
+# Runs the Debug app with demo data in the iOS and watchOS Simulators and
+# saves screenshots, so the UI can be checked without a Mac. Screenshots are
+# pushed to the `screenshots` branch (one folder per source branch) and also
+# attached to the run as an artifact.
+name: Screenshots
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# A newer push to the same pull request cancels the older run, which nobody
+# needs any more. Runs on main and manual runs are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Pick simulators
+        run: |
+          xcrun simctl list devices available -j > devices.json
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          import json
+          runtimes = json.load(open("devices.json"))["devices"]
+          def pick(prefix, name_prefix):
+              for runtime, devices in sorted(runtimes.items(), reverse=True):
+                  if prefix in runtime:
+                      for d in devices:
+                          if d["name"].startswith(name_prefix):
+                              return d["udid"], d["name"]
+              raise SystemExit(f"no {name_prefix} simulator")
+          phone, phone_name = pick("iOS", "iPhone")
+          watch, watch_name = pick("watchOS", "Apple Watch")
+          print(f"PHONE={phone}")
+          print(f"WATCH={watch}")
+          print(f"PHONE_NAME={phone_name}")
+          print(f"WATCH_NAME={watch_name}")
+          PY
+
+      - name: Build for Simulator
+        run: |
+          echo "iPhone: $PHONE_NAME, Watch: $WATCH_NAME"
+          xcodebuild build -project StressMonitor.xcodeproj -scheme StressMonitor \
+            -destination "id=$PHONE" -configuration Debug -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+          xcodebuild build -project StressMonitor.xcodeproj -scheme StressMonitorWatch \
+            -destination "id=$WATCH" -configuration Debug -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+
+      - name: Take iPhone screenshots
+        run: |
+          mkdir -p shots
+          xcrun simctl boot "$PHONE"
+          xcrun simctl bootstatus "$PHONE" -b
+          xcrun simctl status_bar "$PHONE" override --time 9:41 --batteryState charged --batteryLevel 100
+          xcrun simctl install "$PHONE" build/Build/Products/Debug-iphonesimulator/StressMonitor.app
+          shoot() {
+            name=$1; shift
+            xcrun simctl terminate "$PHONE" io.github.bohanren2004.stressmonitor || true
+            xcrun simctl launch "$PHONE" io.github.bohanren2004.stressmonitor -demo YES "$@"
+            sleep 6
+            xcrun simctl io "$PHONE" screenshot "shots/iphone-$name.png"
+          }
+          shoot 1-today-top     -tab today
+          shoot 2-today-recovery -tab today -scroll recovery
+          shoot 3-today-sleep   -tab today -scroll sleep
+          shoot 4-today-strain  -tab today -scroll strain
+          shoot 4b-today-journal -tab today -scroll journal
+          shoot 4c-today-impact -tab today -scroll impact
+          shoot 5b-today-week   -tab today -scroll week
+          shoot 5-today-bodyage -tab today -scroll bodyAge
+          shoot 6-today-trends  -tab today -scroll trends
+          shoot 7-stress        -tab stress
+          shoot 7b-stress-trend -tab stress -scroll trend
+          shoot 7c-stress-feel  -tab stress -scroll feel
+          shoot 7e-stress-insight -tab stress -scroll insight
+          shoot 7d-breathe      -tab stress -sheet breathe
+          shoot 8-heart         -tab heart
+          shoot 9-settings      -tab settings
+          # Dark appearance
+          xcrun simctl ui "$PHONE" appearance dark
+          shoot dark-1-today-top -tab today
+          shoot dark-3-today-sleep -tab today -scroll sleep
+          shoot dark-4c-today-impact -tab today -scroll impact
+          shoot dark-7-stress    -tab stress
+          shoot dark-7b-stress-trend -tab stress -scroll trend
+          shoot dark-7c-stress-feel -tab stress -scroll feel
+          shoot dark-8-heart     -tab heart
+          xcrun simctl ui "$PHONE" appearance light
+          # Simplified Chinese, as picked in Settings
+          zh="-appLanguage zh-Hans -AppleLanguages (zh-Hans)"
+          shoot zh-1-today-top  -tab today $zh
+          shoot zh-3-today-sleep -tab today -scroll sleep $zh
+          shoot zh-5-today-bodyage -tab today -scroll bodyAge $zh
+          shoot zh-4b-today-journal -tab today -scroll journal $zh
+          shoot zh-5b-today-week -tab today -scroll week $zh
+          shoot zh-7-stress     -tab stress $zh
+          shoot zh-7b-stress-trend -tab stress -scroll trend $zh
+          shoot zh-7c-stress-feel -tab stress -scroll feel $zh
+          shoot zh-7e-stress-insight -tab stress -scroll insight $zh
+          shoot zh-8-heart      -tab heart $zh
+          shoot zh-9-settings   -tab settings $zh
+          # Hidden diagnostics screen with demo data (no Watch, no HealthKit in CI)
+          diag="-tab settings -diagnostics YES"
+          shoot diag-1-top        $diag
+          shoot diag-2-rmssd      $diag -scroll rmssd
+          shoot diag-3-background $diag -scroll background
+          shoot diag-4-sync       $diag -scroll sync
+          shoot diag-5-raw        $diag -diagnosticsPage raw
+          shoot diag-6-callbacks  $diag -diagnosticsPage callbacks
+          shoot zh-diag-1-top     $diag $zh
+          shoot zh-diag-3-background $diag -scroll background $zh
+
+      - name: Take Watch screenshot
+        continue-on-error: true
+        run: |
+          xcrun simctl boot "$WATCH"
+          xcrun simctl bootstatus "$WATCH" -b
+          xcrun simctl install "$WATCH" build/Build/Products/Debug-watchsimulator/StressMonitorWatch.app
+          shoot_watch() {
+            name=$1; shift
+            xcrun simctl terminate "$WATCH" io.github.bohanren2004.stressmonitor.watchkitapp || true
+            xcrun simctl launch "$WATCH" io.github.bohanren2004.stressmonitor.watchkitapp -demo YES "$@"
+            sleep 8
+            xcrun simctl io "$WATCH" screenshot "shots/watch-$name.png"
+          }
+          zh='-AppleLanguages (zh-Hans)'
+          shoot_watch 1-now
+          shoot_watch 2-today        -page today
+          shoot_watch 3-today-mood   -page today -scroll mood
+          shoot_watch 4-today-steps  -page today -scroll activity
+          shoot_watch 5-detail       -sheet detail
+          shoot_watch 6-breathe      -sheet breathe
+          shoot_watch 7-mood         -sheet mood
+          shoot_watch zh-1-now       $zh
+          shoot_watch zh-2-today     -page today $zh
+          shoot_watch zh-3-today-mood -page today -scroll mood $zh
+          shoot_watch zh-6-breathe   -sheet breathe $zh
+          shoot_watch diag-1 -diagnostics YES
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots/
+
+      - name: Publish to screenshots branch
+        env:
+          SOURCE: ${{ github.head_ref || github.ref_name }}
+        run: |
+          folder=$(echo "$SOURCE" | tr '/' '-')
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin screenshots || true
+          if git rev-parse --verify origin/screenshots >/dev/null 2>&1; then
+            git worktree add pub origin/screenshots
+            (cd pub && git checkout -B screenshots)
+          else
+            git worktree add --detach pub
+            (cd pub && git checkout --orphan screenshots && git rm -rf . >/dev/null)
+          fi
+          rm -rf "pub/$folder" && mkdir -p "pub/$folder" && cp shots/*.png "pub/$folder/"
+          cd pub
+          git add -A
+          git commit -m "Screenshots for $SOURCE (${GITHUB_SHA::7})" || exit 0
+          git push origin screenshots

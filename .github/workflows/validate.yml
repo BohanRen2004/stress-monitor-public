@@ -1,0 +1,83 @@
+# Checks the stress score against WESAD, a public lab dataset where 15 people
+# went through a calm baseline, a stress test, funny videos and meditation
+# while wearing a chest ECG. The report lands in the run summary and on the
+# `validation-results` branch.
+name: Validate
+
+on:
+  pull_request:
+    paths:
+      - "validation/**"
+      - "Packages/StressCore/**"
+      - ".github/workflows/validate.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  wesad:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore cached WESAD (about 2 GB download on the first run)
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: data/WESAD
+          key: wesad-pkl-v1
+
+      - name: Fetch WESAD from the University of Siegen
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p data
+          curl -fL --retry 3 -o data/WESAD.zip "https://uni-siegen.sciebo.de/s/HGdUkoNlW1Ub0Gx/download"
+          unzip -q data/WESAD.zip 'WESAD/S*/S*.pkl' -d data
+          rm data/WESAD.zip
+          ls data/WESAD
+
+      - name: Turn ECG into one-minute HRV readings
+        run: |
+          pip install --quiet neurokit2 numpy scipy pandas
+          python validation/prepare_wesad.py data/WESAD validation/wesad_windows.csv
+
+      - name: Score them with StressCore
+        run: |
+          swift run --package-path validation -c release StressValidation validation/wesad_windows.csv > wesad-report.md
+          cat wesad-report.md >> "$GITHUB_STEP_SUMMARY"
+          cat wesad-report.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wesad-validation
+          path: |
+            wesad-report.md
+            validation/wesad_windows.csv
+
+      - name: Publish to validation-results branch
+        env:
+          SOURCE: ${{ github.head_ref || github.ref_name }}
+        run: |
+          folder=$(echo "$SOURCE" | tr '/' '-')
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin validation-results || true
+          if git rev-parse --verify origin/validation-results >/dev/null 2>&1; then
+            git worktree add pub origin/validation-results
+            (cd pub && git checkout -B validation-results)
+          else
+            git worktree add --detach pub
+            (cd pub && git checkout --orphan validation-results && git rm -rf . >/dev/null)
+          fi
+          mkdir -p "pub/$folder"
+          cp wesad-report.md validation/wesad_windows.csv "pub/$folder/"
+          cd pub
+          git add -A
+          git commit -m "WESAD validation for $SOURCE (${GITHUB_SHA::7})" || exit 0
+          git push origin validation-results
