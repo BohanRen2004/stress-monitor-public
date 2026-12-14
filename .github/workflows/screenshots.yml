@@ -67,11 +67,30 @@ jobs:
           xcrun simctl bootstatus "$PHONE" -b
           xcrun simctl status_bar "$PHONE" override --time 9:41 --batteryState charged --batteryLevel 100
           xcrun simctl install "$PHONE" build/Build/Products/Debug-iphonesimulator/StressMonitor.app
+          APP=io.github.bohanren2004.stressmonitor
           shoot() {
             name=$1; shift
-            xcrun simctl terminate "$PHONE" io.github.bohanren2004.stressmonitor || true
-            xcrun simctl launch "$PHONE" io.github.bohanren2004.stressmonitor -demo YES "$@"
-            sleep 6
+            xcrun simctl terminate "$PHONE" $APP || true
+            # Today shots wait for the app's demo-ready marker (DemoLaunch.markReady)
+            # instead of a fixed delay: the first launch after install is slow.
+            marker=""
+            if [[ " $* " == *" -tab today "* ]]; then
+              marker="$(xcrun simctl get_app_container "$PHONE" $APP data)/tmp/demo-ready-today"
+              rm -f "$marker"
+            fi
+            xcrun simctl launch "$PHONE" $APP -demo YES "$@"
+            if [ -n "$marker" ]; then
+              waited=0
+              while [ ! -f "$marker" ] && [ $waited -lt 60 ]; do sleep 1; waited=$((waited + 1)); done
+              if [ -f "$marker" ]; then
+                echo "iphone-$name: demo content ready after ${waited}s"
+              else
+                echo "::warning::iphone-$name: no demo-ready marker after 60 s, screenshot may show a spinner"
+              fi
+              sleep 1
+            else
+              sleep 6
+            fi
             xcrun simctl io "$PHONE" screenshot "shots/iphone-$name.png"
           }
           shoot 1-today-top     -tab today
@@ -129,6 +148,15 @@ jobs:
         run: |
           xcrun simctl boot "$WATCH"
           xcrun simctl bootstatus "$WATCH" -b
+          # The demo clock is 17:30 (DemoData.clock), so the Watch status bar
+          # should read 5:30. simctl status_bar may not support watchOS; if the
+          # override fails, log it and keep the real time rather than edit images.
+          if xcrun simctl status_bar "$WATCH" override --time 5:30; then
+            echo "Watch status bar override accepted:"
+            xcrun simctl status_bar "$WATCH" list || true
+          else
+            echo "::warning::simctl status_bar override is not supported on this Watch simulator; Watch shots show the runner's real time, not the 17:30 demo clock"
+          fi
           xcrun simctl install "$WATCH" build/Build/Products/Debug-watchsimulator/StressMonitorWatch.app
           shoot_watch() {
             name=$1; shift

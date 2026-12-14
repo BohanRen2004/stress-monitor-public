@@ -31,6 +31,9 @@ struct TodayView: View {
                             try? await Task.sleep(for: .milliseconds(500))
                             proxy.scrollTo(target, anchor: .top)
                         }
+                        // Give the cards (and the scroll) a moment to draw.
+                        try? await Task.sleep(for: .milliseconds(500))
+                        DemoLaunch.markReady("today")
                         return
                     }
                     #endif

@@ -40,6 +40,17 @@ enum DemoLaunch {
     /// Stress tab: trend. Watch today page: sleep, mood, breathe or activity.
     static var scrollTarget: String? { UserDefaults.standard.string(forKey: "scroll") }
 
+    /// Screenshot runs: the app writes `tmp/demo-ready-<screen>` once the
+    /// demo content of that screen is on screen, so the workflow can wait for
+    /// it instead of a fixed delay (the first launch after install is slow).
+    static func markReady(_ screen: String) {
+        #if DEBUG
+        guard isEnabled else { return }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("demo-ready-\(screen)")
+        try? Data().write(to: url)
+        #endif
+    }
+
     /// iPhone Simulator test: writes known samples into Health, records them
     /// with diagnostics and exports the result (`-seedHealth YES`).
     static var seedsHealth: Bool {
