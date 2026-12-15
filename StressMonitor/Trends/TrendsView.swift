@@ -243,7 +243,9 @@ private struct HourMap: View {
             }
             for (index, day) in patterns.days.enumerated() {
                 let y = Self.headerHeight + CGFloat(index) * Self.rowHeight
-                if index % 7 == 0 || index == patterns.days.count - 1 {
+                // Every 7th day and today, unless today sits right under a label.
+                let last = patterns.days.count - 1
+                if index % 7 == 0 && last - index >= 3 || index == last {
                     context.draw(Text("\(calendar.component(.day, from: day.day))").font(.system(size: 8)).foregroundStyle(.secondary),
                                  at: CGPoint(x: Self.labelWidth / 2 - 2, y: y + Self.rowHeight / 2))
                 }
