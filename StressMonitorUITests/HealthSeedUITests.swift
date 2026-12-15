@@ -64,17 +64,41 @@ final class HealthSeedUITests: XCTestCase {
 
     /// The Health permission sheet: "Turn On All", then "Allow". It is hosted
     /// by the app, but springboard is checked too in case iOS moves it.
+    /// The Health permission sheet is shown by a system service, not the app.
+    /// Its wording moves between iOS versions, so match several labels, and
+    /// if nothing matched for a while, print what is on screen once so the
+    /// next run's log shows the real labels.
+    private lazy var healthHosts: [XCUIApplication] = [
+        app!, springboard, XCUIApplication(bundleIdentifier: "com.apple.HealthPrivacyService"),
+    ]
+    private var sheetPolls = 0
+    private var dumpedSheet = false
+
     private func answerHealthSheet() {
-        for host in [app!, springboard] {
-            let turnOn = host.descendants(matching: .any).matching(NSPredicate(format: "label IN {'Turn On All', 'Allow All'}")).firstMatch
+        var tapped = false
+        for host in healthHosts {
+            let turnOn = host.descendants(matching: .any)
+                .matching(NSPredicate(format: "label IN {'Turn On All', 'Allow All', 'All Categories On', 'Turn All Categories On'}"))
+                .firstMatch
             if turnOn.exists, turnOn.isHittable {
                 turnOn.tap()
+                tapped = true
                 sleep(1)
             }
-            let allow = host.buttons.matching(NSPredicate(format: "label IN {'Allow', 'Done'}")).firstMatch
+            let allow = host.buttons
+                .matching(NSPredicate(format: "label IN {'Allow', 'Done', 'Continue', 'Next'}"))
+                .firstMatch
             if allow.exists, allow.isHittable, allow.isEnabled {
                 allow.tap()
+                tapped = true
                 sleep(1)
+            }
+        }
+        sheetPolls = tapped ? 0 : sheetPolls + 1
+        if sheetPolls == 10, !dumpedSheet {
+            dumpedSheet = true
+            for host in healthHosts {
+                print("HEALTH-SHEET-DUMP \(host.description):\n\(host.debugDescription)")
             }
         }
     }
