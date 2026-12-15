@@ -40,7 +40,8 @@
 "Deep" = "深睡";
 "Demo data" = "演示数据";
 "Diastolic" = "舒张压";
-"During this HRV reading · your normal: %@ bpm" = "测这次 HRV 时 · 平时：%@ 次/分";
+/* Number and unit are joined by an invisible no-break space (U+00A0) and word joiners (U+2060), so "66 次/分" never wraps apart. */
+"During this HRV reading · your normal: %@ bpm" = "测这次 HRV 时 · 平时：%@ 次⁠/⁠分";
 "During this HRV reading" = "测这次 HRV 时";
 "ECG" = "心电图";
 "Efficiency" = "睡眠效率";
