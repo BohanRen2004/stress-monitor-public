@@ -67,6 +67,9 @@ struct TodayView: View {
                 }
                 RecoveryCard(recovery: today.recovery, respiratoryRate: model.respiratoryRate).id("recovery")
                 SleepCard(today: today, sleepDebt: report.sleepDebt, isFromYesterday: report.todaySleepIsFromYesterday).id("sleep")
+                if !model.sleepVitals.isEmpty {
+                    SleepVitalsCard(readings: model.sleepVitals).id("vitals")
+                }
                 StrainCard(strain: today.strain).id("strain")
                 JournalCard(day: report.journalDay ?? today.day).id("journal")
                 TagImpactCard(days: report.days).id("impact")
@@ -481,6 +484,124 @@ private struct StageBar: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+        }
+    }
+}
+
+// MARK: - Sleep vitals
+
+/// Last sleep's HRV, heart rate, breathing, blood oxygen and wrist
+/// temperature, each against your own earlier nights.
+private struct SleepVitalsCard: View {
+    let readings: [VitalReading]
+
+    private var unusual: Int { readings.filter(\.isUnusual).count }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(
+                title: tr("Sleep vitals"), systemImage: "waveform.path.ecg.rectangle.fill",
+                tint: unusual > 0 ? Palette.fair : Palette.sleep,
+                trailing: unusual > 0 ? tr("%@ outside your usual range", "\(unusual)") : nil
+            )
+            ForEach(readings) { reading in
+                VitalRow(reading: reading)
+            }
+            Text(tr("Each value is compared with your own last 14 nights. A value outside your usual range is not a diagnosis: a late meal, alcohol, a warm room or the start of a cold can all move it."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .card()
+    }
+}
+
+private struct VitalRow: View {
+    let reading: VitalReading
+
+    var body: some View {
+        HStack(spacing: 12) {
+            IconBadge(systemImage: reading.kind.systemImage, tint: tint, size: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(reading.kind.title).font(.subheadline.weight(.semibold))
+                Text(rangeText).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(valueText)
+                    .font(.system(.body, design: .rounded).weight(.bold))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .fixedSize()
+                Text(statusText).font(.caption2.weight(.semibold)).foregroundStyle(tint)
+            }
+        }
+    }
+
+    private var tint: Color {
+        switch reading.status {
+        case .usual: Palette.good
+        case .above, .below: Palette.fair
+        case .learning: .secondary
+        }
+    }
+
+    private var statusText: String {
+        switch reading.status {
+        case .usual: tr("Usual")
+        case .above: tr("Above usual")
+        case .below: tr("Below usual")
+        case .learning: tr("Learning")
+        }
+    }
+
+    /// Wrist temperature is shown as a change from your usual, like in the
+    /// Health app, since the absolute value depends on the room.
+    private var valueText: String {
+        if reading.kind == .wristTemperature, let deviation = reading.deviation {
+            return reading.kind.format(deviation, signed: true)
+        }
+        return reading.kind.format(reading.value)
+    }
+
+    private var rangeText: String {
+        guard let low = reading.usualLow, let high = reading.usualHigh, let usual = reading.usual else {
+            return tr("Needs 5 earlier nights")
+        }
+        if reading.kind == .wristTemperature {
+            return tr("Usual: %@ to %@", reading.kind.format(low - usual, signed: true), reading.kind.format(high - usual, signed: true))
+        }
+        return tr("Usual: %@ to %@", reading.kind.format(low), reading.kind.format(high))
+    }
+}
+
+extension VitalKind {
+    var title: String {
+        switch self {
+        case .hrv: tr("HRV")
+        case .heartRate: tr("Heart rate")
+        case .respiratoryRate: tr("Respiratory rate")
+        case .oxygenSaturation: tr("Blood oxygen")
+        case .wristTemperature: tr("Wrist temperature")
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .hrv: "waveform.path.ecg"
+        case .heartRate: "heart.fill"
+        case .respiratoryRate: "lungs.fill"
+        case .oxygenSaturation: "drop.fill"
+        case .wristTemperature: "thermometer.medium"
+        }
+    }
+
+    func format(_ value: Double, signed: Bool = false) -> String {
+        switch self {
+        case .hrv: tr("%@ ms", "\(Int(value.rounded()))")
+        case .heartRate: tr("%@ bpm", "\(Int(value.rounded()))")
+        case .respiratoryRate: tr("%@ /min", String(format: "%.1f", value))
+        case .oxygenSaturation: String(format: "%.1f%%", value)
+        case .wristTemperature: String(format: signed ? "%+.1f °C" : "%.1f °C", value)
         }
     }
 }

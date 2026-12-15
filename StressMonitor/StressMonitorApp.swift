@@ -5,6 +5,7 @@ struct StressMonitorApp: App {
     @State private var model = StressViewModel()
     @State private var heart = HeartViewModel()
     @State private var today = TodayViewModel()
+    @State private var trends = TrendsViewModel()
     @State private var tab = DemoLaunch.tab ?? "today"
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(AppLanguage.storageKey) private var language = AppLanguage.system.rawValue
@@ -28,6 +29,9 @@ struct StressMonitorApp: App {
                 HomeView()
                     .tabItem { Label(tr("Stress"), systemImage: "waveform.path.ecg") }
                     .tag("stress")
+                TrendsView()
+                    .tabItem { Label(tr("Trends"), systemImage: "chart.bar.xaxis") }
+                    .tag("trends")
                 HeartView()
                     .tabItem { Label(tr("Heart"), systemImage: "heart.text.square") }
                     .tag("heart")
@@ -43,6 +47,7 @@ struct StressMonitorApp: App {
             .environment(model)
             .environment(heart)
             .environment(today)
+            .environment(trends)
             .task {
                 // Load the stress score at launch whichever tab is open: this is
                 // also what sends the 30-day baseline to the Watch.
@@ -60,6 +65,7 @@ struct StressMonitorApp: App {
                 Task {
                     await model.refreshIfStale()
                     await today.refreshIfStale()
+                    await trends.refreshIfStale()
                     await PhoneNotifier.shared.evaluate()
                 }
             }

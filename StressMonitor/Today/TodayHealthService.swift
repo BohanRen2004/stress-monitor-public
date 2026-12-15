@@ -27,6 +27,8 @@ final class TodayHealthService: @unchecked Sendable { // HKHealthStore is thread
         HKQuantityType(.vo2Max), HKCharacteristicType(.dateOfBirth), HKCharacteristicType(.biologicalSex),
         // Exercise minutes for the daily review notification.
         HKQuantityType(.appleExerciseTime),
+        // Sleep vitals.
+        HKQuantityType(.oxygenSaturation), HKQuantityType(.appleSleepingWristTemperature),
     ]
 
     func heartRateSamples(from start: Date, to end: Date) async throws -> [HeartRateSample] {
@@ -35,12 +37,30 @@ final class TodayHealthService: @unchecked Sendable { // HKHealthStore is thread
         }
     }
 
-    /// Average breaths per minute between `start` and `end` (Apple Watch records these during sleep).
-    func averageRespiratoryRate(from start: Date, to end: Date) async throws -> Double? {
-        let values = try await quantitySamples(respiratoryType, from: start, to: end).map {
-            $0.quantity.doubleValue(for: Self.bpm)
+    /// Breathing rate, blood oxygen (in percent) or sleeping wrist temperature
+    /// (°C) between `start` and `end`, for the sleep vitals card. HRV and
+    /// heart rate come from the readings the report already has.
+    func vitalPoints(_ kind: VitalKind, from start: Date, to end: Date) async throws -> [VitalPoint] {
+        let type: HKQuantityType
+        let unit: HKUnit
+        var scale = 1.0
+        switch kind {
+        case .respiratoryRate:
+            type = respiratoryType
+            unit = Self.bpm
+        case .oxygenSaturation:
+            type = HKQuantityType(.oxygenSaturation)
+            unit = .percent()
+            scale = 100 // Health stores 0.97 for 97 %.
+        case .wristTemperature:
+            type = HKQuantityType(.appleSleepingWristTemperature)
+            unit = .degreeCelsius()
+        case .hrv, .heartRate:
+            return []
         }
-        return values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
+        return try await quantitySamples(type, from: start, to: end).map {
+            VitalPoint(start: $0.startDate, end: $0.endDate, value: $0.quantity.doubleValue(for: unit) * scale)
+        }
     }
 
     /// Mean of daily step totals over days that have any steps.
