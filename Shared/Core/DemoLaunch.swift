@@ -11,7 +11,7 @@ enum DemoLaunch {
         #endif
     }
 
-    /// Which iPhone tab to open: today, stress or heart.
+    /// Which iPhone tab to open: today, stress, trends, heart or settings.
     static var tab: String? { UserDefaults.standard.string(forKey: "tab") }
 
     /// Opens the hidden diagnostics screen straight away (`-diagnostics YES`).
@@ -36,8 +36,8 @@ enum DemoLaunch {
     /// A screen to open on top. Watch: detail, breathe or mood. iPhone Stress tab: breathe.
     static var sheet: String? { UserDefaults.standard.string(forKey: "sheet") }
 
-    /// A card to scroll to. Today tab: readiness, recovery, sleep, strain, bodyAge or trends.
-    /// Stress tab: trend. Watch today page: sleep, mood, breathe or activity.
+    /// A card to scroll to. Today tab: readiness, recovery, sleep, vitals, strain, bodyAge or trends.
+    /// Stress tab: summary, trend or reading. Trends tab: days, hours, levels or heart. Watch today page: sleep, mood, breathe or activity.
     static var scrollTarget: String? { UserDefaults.standard.string(forKey: "scroll") }
 
     /// iPhone Simulator test: writes known samples into Health, records them

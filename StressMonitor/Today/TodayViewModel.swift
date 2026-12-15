@@ -19,6 +19,8 @@ final class TodayViewModel {
     /// Set when body age cannot be estimated because the birthday is missing.
     private(set) var needsBirthday = false
     private(set) var respiratoryRate: Double?
+    /// Last sleep's vitals against earlier nights. Empty without a sleep.
+    private(set) var sleepVitals: [VitalReading] = []
     private(set) var isDemo = false
 
     private let today = TodayHealthService()
@@ -78,6 +80,10 @@ final class TodayViewModel {
             // Whole days only: today's partial count would drag the average down.
             async let steps = today.averageDailySteps(from: start, to: startOfToday)
             async let vo2Max = today.latestVO2Max()
+            // Optional extras: a failure here must not hide the whole report.
+            async let breathing = optionalPoints(.respiratoryRate, from: start, to: now)
+            async let oxygen = optionalPoints(.oxygenSaturation, from: start, to: now)
+            async let temperature = optionalPoints(.wristTemperature, from: start, to: now)
 
             let profile = today.profile(now: now)
             try await apply(
@@ -89,20 +95,18 @@ final class TodayViewModel {
                 workouts: workouts,
                 steps: steps,
                 vo2Max: vo2Max,
-                profile: profile
+                profile: profile,
+                vitals: [.respiratoryRate: breathing, .oxygenSaturation: oxygen, .wristTemperature: temperature]
             )
-
-            if let night = report?.today?.sleep {
-                // Optional extra: a failure here must not hide the whole report.
-                respiratoryRate = try? await today.averageRespiratoryRate(from: night.start, to: night.end)
-            } else {
-                respiratoryRate = nil
-            }
             phase = .loaded
             loadedAt = now
         } catch {
             phase = .failed(error.localizedDescription)
         }
+    }
+
+    private func optionalPoints(_ kind: VitalKind, from start: Date, to end: Date) async -> [VitalPoint] {
+        (try? await today.vitalPoints(kind, from: start, to: end)) ?? []
     }
 
     #if DEBUG
@@ -112,8 +116,8 @@ final class TodayViewModel {
         isDemo = true
         apply(now: now, sleep: demo.sleep, heartRate: demo.heartRate, hrv: demo.hrv, restingHR: demo.restingHR,
               workouts: [], steps: 8_400, vo2Max: 44,
-              profile: TodayHealthService.Profile(age: 28, isFemale: false))
-        respiratoryRate = 14.6
+              profile: TodayHealthService.Profile(age: 28, isFemale: false),
+              vitals: TodayDemo.vitals(now: now, calendar: calendar))
         // The weekly recap counts check-ins and breathing too.
         WellbeingLog.shared.loadDemo(now: now)
         if let report { WellbeingLog.shared.loadDemoJournal(days: report.days) }
@@ -130,7 +134,8 @@ final class TodayViewModel {
         workouts: [DateInterval],
         steps: Double?,
         vo2Max: Double?,
-        profile: TodayHealthService.Profile
+        profile: TodayHealthService.Profile,
+        vitals: [VitalKind: [VitalPoint]]
     ) {
         let startOfToday = calendar.startOfDay(for: now)
         let usableHRV = hrv.filter { !scorer.isAffectedByWorkout($0, workouts: workouts) }
@@ -159,6 +164,16 @@ final class TodayViewModel {
             calendar: calendar
         )
         self.report = report
+
+        if let current = report.today?.sleep {
+            var points = vitals
+            points[.hrv] = readings.asleep.map { VitalPoint(start: $0.date, end: $0.end, value: $0.sdnnMs) }
+            points[.heartRate] = (vitals[.heartRate] ?? []) + heartRate.map { VitalPoint(start: $0.date, value: $0.bpm) }
+            sleepVitals = SleepVitalsAnalyzer.analyze(current: current, earlierNights: report.days.compactMap(\.sleep), points: points)
+        } else {
+            sleepVitals = []
+        }
+        respiratoryRate = sleepVitals.first { $0.kind == .respiratoryRate }?.value
 
         needsBirthday = profile.age == nil
         if let age = profile.age {
