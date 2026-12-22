@@ -429,3 +429,6 @@
 "This reading is in line with your usual waking level." = "这次读数和你清醒时的常态一致。";
 "No single part stands out; HRV and heart rate are each a little off your usual." = "没有哪一项特别突出，HRV 和心率都略微偏离你的常态。";
 "One high reading is common. Several in a row are a good reason for a break." = "偶尔一次高读数很常见；连续几次偏高就该休息一下了。";
+"Each row is one day, each square one hour of that day. Its color is the average stress of the readings in that hour." = "每一行是一天，每一格是那天的一个小时。格子的颜色是那个小时里读数的平均压力。";
+"Date ↓" = "日期 ↓";
+"Hour of day →" = "几点 →";

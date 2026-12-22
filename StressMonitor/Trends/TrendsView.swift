@@ -173,8 +173,21 @@ private struct HourMapCard: View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: tr("Stress by hour"), systemImage: "square.grid.3x3.fill", tint: Palette.accent,
                           trailing: tr("Last 30 days"))
-            HourMap(patterns: patterns)
-                .frame(height: HourMap.height(rows: patterns.days.count))
+            Text(tr("Each row is one day, each square one hour of that day. Its color is the average stress of the readings in that hour."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 4) {
+                HStack {
+                    Text(tr("Date ↓"))
+                    Spacer()
+                    Text(tr("Hour of day →"))
+                }
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+                HourMap(patterns: patterns)
+                    .frame(height: HourMap.height(rows: patterns.days.count))
+            }
             HStack(spacing: 12) {
                 ForEach(StressLevel.allCases, id: \.self) { level in
                     LegendItem(color: level.color, title: tr(level.title))
@@ -223,7 +236,7 @@ private struct HourMapCard: View {
 private struct HourMap: View {
     let patterns: StressPatterns
 
-    static let labelWidth: CGFloat = 22
+    static let labelWidth: CGFloat = 32
     static let headerHeight: CGFloat = 14
     static let rowHeight: CGFloat = 8
 
@@ -231,7 +244,6 @@ private struct HourMap: View {
 
     var body: some View {
         let rows = Dictionary(uniqueKeysWithValues: patterns.days.enumerated().map { ($1.day, $0) })
-        let calendar = Calendar.current
         Canvas { context, size in
             let cellWidth = (size.width - Self.labelWidth) / 24
             let gap: CGFloat = 1.5
@@ -246,8 +258,11 @@ private struct HourMap: View {
                 // Every 7th day and today, unless today sits right under a label.
                 let last = patterns.days.count - 1
                 if index % 7 == 0 && last - index >= 3 || index == last {
-                    context.draw(Text("\(calendar.component(.day, from: day.day))").font(.system(size: 8)).foregroundStyle(.secondary),
-                                 at: CGPoint(x: Self.labelWidth / 2 - 2, y: y + Self.rowHeight / 2))
+                    let label = index == last
+                        ? tr("Today")
+                        : day.day.formatted(.dateTime.month(.defaultDigits).day().locale(L10n.locale))
+                    context.draw(Text(label).font(.system(size: 8)).foregroundStyle(.secondary),
+                                 at: CGPoint(x: Self.labelWidth - 4, y: y + Self.rowHeight / 2), anchor: .trailing)
                 }
                 for hour in 0..<24 {
                     let rect = CGRect(x: Self.labelWidth + CGFloat(hour) * cellWidth, y: y,
