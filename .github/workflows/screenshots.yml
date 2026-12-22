@@ -92,6 +92,7 @@ jobs:
           shoot 7g-stress-reading -tab stress -scroll reading
           shoot 10-trends       -tab trends
           shoot 10b-trends-hours -tab trends -scroll hours
+          shoot 10e-trends-days -tab trends -scroll hours -sheet days
           shoot 10c-trends-levels -tab trends -scroll levels
           shoot 10d-trends-heart -tab trends -scroll heart
           shoot 7d-breathe      -tab stress -sheet breathe
@@ -126,6 +127,7 @@ jobs:
           shoot zh-7g-stress-reading -tab stress -scroll reading $zh
           shoot zh-10-trends    -tab trends $zh
           shoot zh-10b-trends-hours -tab trends -scroll hours $zh
+          shoot zh-10e-trends-days -tab trends -scroll hours -sheet days $zh
           shoot zh-9-settings   -tab settings $zh
           # Hidden diagnostics screen with demo data (no Watch, no HealthKit in CI)
           diag="-tab settings -diagnostics YES"

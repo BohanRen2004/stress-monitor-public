@@ -34,6 +34,7 @@ enum DemoLaunch {
     static var watchPage: String? { UserDefaults.standard.string(forKey: "page") }
 
     /// A screen to open on top. Watch: detail, breathe or mood. iPhone Stress tab: breathe.
+    /// Trends tab: days, which opens the day-by-day map.
     static var sheet: String? { UserDefaults.standard.string(forKey: "sheet") }
 
     /// A card to scroll to. Today tab: readiness, recovery, sleep, vitals, strain, bodyAge or trends.

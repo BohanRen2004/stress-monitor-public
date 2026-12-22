@@ -19,13 +19,17 @@ public struct StressPatterns: Sendable, Equatable {
         public var level: StressLevel { StressLevel(score: Int(averageScore.rounded())) }
     }
 
-    /// A three-hour stretch of the day (0–3, 3–6, ... 21–24) and how many
-    /// readings at one level fell into it over the whole period.
-    public struct HourBlock: Sendable, Equatable {
+    /// A three-hour stretch of the day (0–3, 3–6, ... 21–24) and the usual
+    /// stress in it. Every day has one vote, however many readings it had.
+    public struct HourBlock: Sendable, Equatable, Identifiable {
+        public var id: Int { startHour }
         public let startHour: Int
-        public let count: Int
+        public let averageScore: Double
+        /// Days with at least one reading in this stretch.
+        public let days: Int
 
         public var endHour: Int { startHour + StressPatterns.blockHours }
+        public var level: StressLevel { StressLevel(score: Int(averageScore.rounded())) }
     }
 
     public struct HRVMoment: Sendable, Equatable {
@@ -80,8 +84,11 @@ public struct StressPatterns: Sendable, Equatable {
     public let days: [Day]
     public let cells: [HourCell]
     public let levels: LevelCounts
-    /// The three hours with the most High readings, and with the most Low
-    /// ones. Nil when the period has none at that level.
+    /// The stretches of the day that have readings, earliest first.
+    public let blocks: [HourBlock]
+    /// The stretches with the highest and the lowest usual stress, among those
+    /// with readings on `minimumBlockDays` days. Both nil when they are less
+    /// than `minimumBlockDifference` points apart: then no time stands out.
     public let mostTenseBlock: HourBlock?
     public let calmestBlock: HourBlock?
     public let lowestHRV: HRVMoment?
@@ -98,6 +105,8 @@ public struct StressPatterns: Sendable, Equatable {
     public let restingHR: Average
 
     public static let minimumDaysToCompare = 7
+    public static let minimumBlockDays = 3
+    public static let minimumBlockDifference = 5.0
 
     /// - Parameters:
     ///   - scores: Scores of readings taken awake, from `scoreHistory`, for
@@ -157,16 +166,19 @@ public struct StressPatterns: Sendable, Equatable {
             high: inPeriod.filter { $0.level == .high }.count
         )
 
-        func busiestBlock(_ level: StressLevel) -> HourBlock? {
-            var counts = [Int](repeating: 0, count: 24 / blockHours)
-            for score in inPeriod where score.level == level {
-                counts[calendar.component(.hour, from: score.date) / blockHours] += 1
+        // Blocks: the mean of each day's own mean, so a day with a hundred
+        // readings does not outweigh one with five.
+        let blocks: [HourBlock] = stride(from: 0, to: 24, by: blockHours).compactMap { startHour -> HourBlock? in
+            let dailyMeans = cellScores.values.compactMap { hours -> Double? in
+                mean((startHour..<(startHour + blockHours)).flatMap { hours[$0] ?? [] })
             }
-            // The earliest block wins a tie, so the answer does not flicker.
-            guard let best = counts.indices.max(by: { counts[$0] < counts[$1] || (counts[$0] == counts[$1] && $0 > $1) }),
-                  counts[best] > 0 else { return nil }
-            return HourBlock(startHour: best * blockHours, count: counts[best])
+            guard let average = mean(dailyMeans.sorted()) else { return nil }
+            return HourBlock(startHour: startHour, averageScore: average, days: dailyMeans.count)
         }
+        let comparable = blocks.filter { $0.days >= minimumBlockDays }
+        let tensest = comparable.max { $0.averageScore < $1.averageScore }
+        let calmest = comparable.min { $0.averageScore < $1.averageScore }
+        let standsOut = (tensest?.averageScore ?? 0) - (calmest?.averageScore ?? 0) >= minimumBlockDifference
 
         let lowest = inPeriod.min { $0.hrvMs < $1.hrvMs }
         let highest = inPeriod.max { $0.hrvMs < $1.hrvMs }
@@ -190,8 +202,9 @@ public struct StressPatterns: Sendable, Equatable {
             days: days,
             cells: cells,
             levels: levels,
-            mostTenseBlock: busiestBlock(.high),
-            calmestBlock: busiestBlock(.low),
+            blocks: blocks,
+            mostTenseBlock: standsOut ? tensest : nil,
+            calmestBlock: standsOut ? calmest : nil,
             lowestHRV: lowest.map { HRVMoment(date: $0.date, hrvMs: $0.hrvMs) },
             highestHRV: highest.map { HRVMoment(date: $0.date, hrvMs: $0.hrvMs) },
             calmDays: current.calm,

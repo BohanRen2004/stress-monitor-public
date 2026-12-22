@@ -164,72 +164,114 @@ private struct DayCountTile: View {
 
 // MARK: - Hour map
 
-/// One row per day, one column per hour, colored by the average level of
-/// the readings in it.
+/// When in the day stress is usually high: the answer in one sentence, then a
+/// typical day as eight bars. The day-by-day map is there for the curious,
+/// behind a button, so nobody has to decode it to get the answer.
 private struct HourMapCard: View {
     let patterns: StressPatterns
+    @State private var showsDays = DemoLaunch.isEnabled && DemoLaunch.sheet == "days"
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: tr("Stress by hour"), systemImage: "square.grid.3x3.fill", tint: Palette.accent,
+        VStack(alignment: .leading, spacing: 16) {
+            SectionHeader(title: tr("When you are most stressed"), systemImage: "clock.fill", tint: Palette.accent,
                           trailing: tr("Last 30 days"))
-            Text(tr("Each row is one day, each square one hour of that day. Its color is the average stress of the readings in that hour."))
-                .font(.caption)
+            Text(answer)
+                .font(.title3.weight(.bold))
+                .fixedSize(horizontal: false, vertical: true)
+            TypicalDay(blocks: patterns.blocks, highlighted: patterns.mostTenseBlock?.startHour)
+            Text(tr("The taller the bar, the higher your usual stress at that time. No bar: no data from when you were awake, for example because you were asleep."))
+                .font(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            VStack(spacing: 4) {
+            Divider()
+            Button {
+                withAnimation(.snappy) { showsDays.toggle() }
+            } label: {
                 HStack {
-                    Text(tr("Date ↓"))
+                    Text(showsDays ? tr("Hide day by day") : tr("See day by day"))
                     Spacer()
-                    Text(tr("Hour of day →"))
+                    Image(systemName: "chevron.down").rotationEffect(.degrees(showsDays ? 180 : 0))
                 }
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-                HourMap(patterns: patterns)
-                    .frame(height: HourMap.height(rows: patterns.days.count))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Palette.accent)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            if showsDays { dayByDay }
+        }
+        .card()
+    }
+
+    private var answer: String {
+        guard let tense = patterns.mostTenseBlock, let calm = patterns.calmestBlock else {
+            return tr("No time of day stands out yet.")
+        }
+        if tense.level == .low {
+            return tr("You are usually calm all day, a little less so from %@.", Self.hours(tense))
+        }
+        return tr("You are usually most stressed from %@ and calmest from %@.", Self.hours(tense), Self.hours(calm))
+    }
+
+    private var dayByDay: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(tr("Each row is one day. Read it from left to right, midnight to midnight."))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 12) {
                 ForEach(StressLevel.allCases, id: \.self) { level in
                     LegendItem(color: level.color, title: tr(level.title))
                 }
-                LegendItem(color: Palette.track, title: tr("No reading"))
+                LegendItem(color: Palette.track, title: tr("No data"))
             }
-            .font(.caption2)
-            Text(tr("Empty hours had no reading taken awake: you were asleep, moving, or not wearing the Watch."))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Grid(horizontalSpacing: 10, verticalSpacing: 10) {
-                GridRow {
-                    StatTile(title: tr("Most tense hours"),
-                             value: patterns.mostTenseBlock.map(Self.hours) ?? "--",
-                             detail: patterns.mostTenseBlock.map { tr("%@ high readings", "\($0.count)") } ?? tr("No high readings"),
-                             tint: Palette.poor)
-                    StatTile(title: tr("Calmest hours"),
-                             value: patterns.calmestBlock.map(Self.hours) ?? "--",
-                             detail: patterns.calmestBlock.map { tr("%@ low readings", "\($0.count)") } ?? tr("No low readings"),
-                             tint: Palette.good)
-                }
-                GridRow {
-                    StatTile(title: tr("Lowest HRV"),
-                             value: patterns.lowestHRV.map { tr("%@ ms", "\(Int($0.hrvMs.rounded()))") } ?? "--",
-                             detail: patterns.lowestHRV.map { Self.moment($0.date) } ?? "",
-                             tint: Palette.fair)
-                    StatTile(title: tr("Highest HRV"),
-                             value: patterns.highestHRV.map { tr("%@ ms", "\(Int($0.hrvMs.rounded()))") } ?? "--",
-                             detail: patterns.highestHRV.map { Self.moment($0.date) } ?? "",
-                             tint: Palette.calm)
-                }
-            }
+            .font(.caption)
+            HourMap(patterns: patterns)
+                .frame(height: HourMap.height(rows: patterns.days.count))
         }
-        .card()
     }
 
     static func hours(_ block: StressPatterns.HourBlock) -> String {
         "\(block.startHour):00–\(block.endHour):00"
     }
+}
 
-    static func moment(_ date: Date) -> String {
-        date.formatted(.dateTime.month(.abbreviated).day().hour().minute().locale(L10n.locale))
+/// A usual day in eight three-hour bars, each with its level in words, so the
+/// color is never the only clue.
+private struct TypicalDay: View {
+    let blocks: [StressPatterns.HourBlock]
+    let highlighted: Int?
+
+    private static let barArea: CGFloat = 96
+
+    var body: some View {
+        // Scores rarely average above 60, so the bars use the room there is.
+        let top = max(60, blocks.map(\.averageScore).max() ?? 0)
+        HStack(alignment: .bottom, spacing: 6) {
+            ForEach(Array(stride(from: 0, to: 24, by: StressPatterns.blockHours)), id: \.self) { hour in
+                let block = blocks.first { $0.startHour == hour }
+                let end = hour + StressPatterns.blockHours
+                VStack(spacing: 5) {
+                    Text(block.map { tr($0.level.title) } ?? "–")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(block?.level.color ?? .secondary)
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(block?.level.color ?? Palette.track)
+                        .frame(height: block.map { max(8, Self.barArea * $0.averageScore / top) } ?? 3)
+                    Text("\(hour)–\(end)")
+                        .font(.caption2.weight(hour == highlighted ? .bold : .regular))
+                        .foregroundStyle(hour == highlighted ? .primary : .secondary)
+                        .monospacedDigit()
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(hour):00–\(end):00")
+                .accessibilityValue(block.map { tr($0.level.title) } ?? tr("No data"))
+            }
+        }
+        .frame(height: Self.barArea + 40, alignment: .bottom)
     }
 }
 
@@ -250,7 +292,7 @@ private struct HourMap: View {
 
             for hour in stride(from: 0, through: 18, by: 6) {
                 let x = Self.labelWidth + (CGFloat(hour) + 0.5) * cellWidth
-                context.draw(Text("\(hour)").font(.caption2).foregroundStyle(.secondary),
+                context.draw(Text("\(hour):00").font(.caption2).foregroundStyle(.secondary),
                              at: CGPoint(x: x, y: Self.headerHeight / 2))
             }
             for (index, day) in patterns.days.enumerated() {
@@ -279,7 +321,7 @@ private struct HourMap: View {
             }
         }
         .accessibilityElement()
-        .accessibilityLabel(tr("Stress by hour"))
+        .accessibilityLabel(tr("Stress for each hour of the last 30 days"))
     }
 }
 

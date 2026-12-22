@@ -49,9 +49,12 @@ final class StressPatternsTests: XCTestCase {
 
         XCTAssertEqual(patterns.levels, StressPatterns.LevelCounts(low: 10, moderate: 10, high: 10))
         XCTAssertEqual(patterns.levels.share(.high), 1.0 / 3, accuracy: 1e-9)
-        XCTAssertEqual(patterns.mostTenseBlock, StressPatterns.HourBlock(startHour: 9, count: 10))
+        XCTAssertEqual(patterns.blocks.map(\.startHour), [0, 9, 12])
+        XCTAssertEqual(patterns.blocks.map(\.averageScore), [12, 81, 52])
+        XCTAssertEqual(patterns.mostTenseBlock?.startHour, 9)
+        XCTAssertEqual(patterns.mostTenseBlock?.days, 10)
         XCTAssertEqual(patterns.mostTenseBlock?.endHour, 12)
-        XCTAssertEqual(patterns.calmestBlock, StressPatterns.HourBlock(startHour: 0, count: 10))
+        XCTAssertEqual(patterns.calmestBlock?.startHour, 0)
         XCTAssertEqual(patterns.lowestHRV?.hrvMs, 30)
         XCTAssertEqual(patterns.highestHRV?.hrvMs, 60)
 
@@ -74,11 +77,29 @@ final class StressPatternsTests: XCTestCase {
         XCTAssertNil(StressPatterns.make(scores: threeAday(), restingHR: [], now: date(30, 18), dayCount: 5, calendar: calendar))
     }
 
-    func testTiesGoToTheEarlierBlock() throws {
-        let scores = [score(20, 4, 30), score(20, 16, 30)]
-        let patterns = try XCTUnwrap(StressPatterns.make(scores: scores, restingHR: [], now: date(20, 18), dayCount: 1, calendar: calendar))
-        XCTAssertEqual(patterns.mostTenseBlock?.startHour, 3)
-        XCTAssertNil(patterns.calmestBlock, "no Low reading")
+    func testBlocksGiveEachDayOneVote() throws {
+        // Nov 18 has three calm morning readings, the 19th and 20th one tense
+        // reading each: (12 + 81 + 81) / 3, not (3 * 12 + 2 * 81) / 5.
+        let scores = [score(18, 9, 60), score(18, 10, 60), score(18, 11, 60), score(19, 10, 30), score(20, 10, 30)]
+        let patterns = try XCTUnwrap(StressPatterns.make(scores: scores, restingHR: [], now: date(20, 18), dayCount: 3, calendar: calendar))
+        XCTAssertEqual(try XCTUnwrap(patterns.blocks.first).averageScore, 58, accuracy: 1e-9)
+        XCTAssertEqual(patterns.blocks.first?.days, 3)
+        XCTAssertNil(patterns.mostTenseBlock, "one stretch alone has nothing to compare with")
+    }
+
+    func testNoBlockStandsOutWithoutADifferenceOrEnoughDays() throws {
+        let same = (18...20).flatMap { [score($0, 10, 40), score($0, 14, 40)] }
+        let flat = try XCTUnwrap(StressPatterns.make(scores: same, restingHR: [], now: date(20, 18), dayCount: 3, calendar: calendar))
+        XCTAssertEqual(flat.blocks.count, 2)
+        XCTAssertNil(flat.mostTenseBlock)
+        XCTAssertNil(flat.calmestBlock)
+
+        // A single tense evening is shown but not called the usual pattern.
+        let once = (18...20).flatMap { [score($0, 1, 60), score($0, 10, 40)] } + [score(19, 22, 30)]
+        let patterns = try XCTUnwrap(StressPatterns.make(scores: once, restingHR: [], now: date(20, 18), dayCount: 3, calendar: calendar))
+        XCTAssertEqual(patterns.blocks.map(\.startHour), [0, 9, 21])
+        XCTAssertEqual(patterns.mostTenseBlock?.startHour, 9)
+        XCTAssertEqual(patterns.calmestBlock?.startHour, 0)
     }
 
     func testPreviousPeriodIsComparedOnlyWithEnoughDays() throws {
