@@ -59,6 +59,7 @@ jobs:
           path: |
             wesad-report.md
             validation/wesad_windows.csv
+          retention-days: 3
 
       - name: Publish to validation-results branch
         env:
