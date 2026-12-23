@@ -60,6 +60,9 @@ struct HomeView: View {
         case .failed(let message):
             MessageCard(title: tr("Could not read Health data"), message: message)
 
+        case .noData:
+            NoDataCard { await model.load() }
+
         case .collecting(let days, let needed):
             MessageCard(
                 title: tr("Learning your baseline"),
@@ -87,7 +90,11 @@ struct HomeView: View {
         case .ready:
             if let score = model.current, let baseline = model.baseline {
                 ScreenSubtitle(isDemo: model.isDemo)
-                ScoreCard(score: score, baseline: baseline, calibratedDays: model.baselineConfig.calibratedDays)
+                // Redraws every minute, so the age stays true while the app is open.
+                TimelineView(.everyMinute) { context in
+                    ScoreCard(score: score, baseline: baseline, calibratedDays: model.baselineConfig.calibratedDays,
+                              now: model.demoClock ?? context.date)
+                }
                 if let comparison = model.comparison {
                     TodaySummaryCard(comparison: comparison, summary: model.daySummary).id("summary")
                 }

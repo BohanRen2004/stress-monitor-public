@@ -129,6 +129,16 @@ jobs:
           shoot zh-10b-trends-hours -tab trends -scroll hours $zh
           shoot zh-10e-trends-days -tab trends -scroll hours -sheet days $zh
           shoot zh-9-settings   -tab settings $zh
+          # First launch, no data in Health, and an old reading
+          shoot 0-welcome-1     -welcome 1
+          shoot 0-welcome-3     -welcome 3
+          shoot zh-0-welcome-1  -welcome 1 $zh
+          shoot zh-0-welcome-2  -welcome 2 $zh
+          shoot zh-0-welcome-3  -welcome 3 $zh
+          shoot zh-1c-today-nodata -tab today -state nodata $zh
+          shoot zh-1d-today-stale  -tab today -state stale $zh
+          shoot zh-7h-stress-stale -tab stress -state stale $zh
+          shoot 7h-stress-stale    -tab stress -state stale
           # Hidden diagnostics screen with demo data (no Watch, no HealthKit in CI)
           diag="-tab settings -diagnostics YES"
           shoot diag-1-top        $diag

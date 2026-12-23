@@ -4,6 +4,9 @@ import SwiftUI
 
 struct TodayView: View {
     @Environment(TodayViewModel.self) private var model
+    @Environment(StressViewModel.self) private var stress
+    /// Switches to the Stress tab, for the card at the top.
+    var openStress: () -> Void = {}
 
     var body: some View {
         NavigationStack {
@@ -22,10 +25,11 @@ struct TodayView: View {
                 }
                 .screenBackground()
                 .navigationTitle(tr("Today"))
-                .refreshable { await model.load() }
+                .refreshable { await reload() }
                 .task {
                     #if DEBUG
                     if DemoLaunch.isEnabled {
+                        stress.loadDemo()
                         model.loadDemo()
                         if let target = DemoLaunch.scrollTarget {
                             try? await Task.sleep(for: .milliseconds(500))
@@ -40,13 +44,23 @@ struct TodayView: View {
                 .toolbar {
                     if !DemoLaunch.isEnabled {
                         ToolbarItem(placement: .topBarTrailing) {
-                            Button(tr("Demo data")) { model.loadDemo() }
+                            Button(tr("Demo data")) {
+                                stress.loadDemo()
+                                model.loadDemo()
+                            }
                         }
                     }
                 }
                 #endif
             }
         }
+    }
+
+    /// The card at the top comes from the stress model, so both reload.
+    private func reload() async {
+        async let stressLoad: Void = stress.load()
+        await model.load()
+        await stressLoad
     }
 
     @ViewBuilder
@@ -58,9 +72,12 @@ struct TodayView: View {
             MessageCard(title: tr("Health data unavailable"), message: tr("Use an iPhone paired with an Apple Watch."))
         case .failed(let message):
             MessageCard(title: tr("Could not read Health data"), message: message)
+        case .noData:
+            NoDataCard { await reload() }
         case .loaded:
             if let report = model.report, let today = report.today {
                 ScreenSubtitle(isDemo: model.isDemo)
+                StressNowCard(open: openStress)
                 HeroCard(today: today)
                 if let readiness = report.readiness {
                     ReadinessCard(readiness: readiness, zone: today.recovery?.zone, strainSoFar: today.strain.value, sleepDebt: report.sleepDebt).id("readiness")
@@ -120,25 +137,18 @@ private struct HeroCard: View {
                 fraction: Double(today.recovery?.value ?? 0) / 100,
                 gradient: .recovery,
                 lineWidth: 18,
-                dimmed: today.recovery == nil
+                dimmed: today.recovery == nil,
+                ends: (low: tr("Tired"), high: tr("Fresh"))
             ) {
-                VStack(spacing: 2) {
-                    Text(today.recovery.map { "\($0.value)" } ?? "--")
-                        .font(.system(size: 64, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                    + Text(today.recovery == nil ? "" : "%")
-                        .font(.system(size: 28, weight: .semibold, design: .rounded))
-                        .foregroundColor(.secondary)
-                    Text(tr("Recovery"))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
+                DialReading(
+                    title: tr("Recovery"),
+                    headline: zoneTitle,
+                    tint: today.recovery?.zone.color ?? .secondary,
+                    value: today.recovery.map { "\($0.value)%" }
+                )
             }
             .frame(width: 220, height: 220)
             .padding(.top, 4)
-
-            Pill(text: zoneTitle, tint: today.recovery?.zone.color ?? .secondary)
-                .padding(.top, -28)
 
             HStack(spacing: 12) {
                 MiniStat(

@@ -86,6 +86,9 @@ struct ScoreDial<Center: View>: View {
     var gradient: Gradient
     var lineWidth: CGFloat = 16
     var dimmed = false
+    /// What the empty and the full end mean, written under them: a high value
+    /// is good on one dial and bad on another.
+    var ends: (low: String, high: String)?
     @ViewBuilder var center: Center
 
     private let sweep = 0.75
@@ -119,12 +122,61 @@ struct ScoreDial<Center: View>: View {
                     .shadow(color: .black.opacity(0.25), radius: 2)
                     .offset(x: radius * cos(angle.radians), y: radius * sin(angle.radians))
                     .opacity(dimmed ? 0 : 1)
+                if let ends {
+                    // Both ends sit at 45° below the middle.
+                    let x = radius * 0.707
+                    let y = radius * 0.707 + lineWidth / 2 + 12
+                    endLabel(ends.low).offset(x: -x, y: y)
+                    endLabel(ends.high).offset(x: x, y: y)
+                }
                 center
             }
             .frame(width: side, height: side)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .aspectRatio(1, contentMode: .fit)
+    }
+
+    private func endLabel(_ text: String) -> some View {
+        Text(text)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .fixedSize()
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+}
+
+/// The middle of a dial: the result in words first, the number second, so
+/// nobody has to know whether a high number is good or bad.
+struct DialReading: View {
+    let title: String
+    let headline: String
+    let tint: Color
+    var value: String?
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Text(headline)
+                .font(.system(size: 32, weight: .bold, design: .rounded))
+                .foregroundStyle(tint)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.6)
+            if let value {
+                Text(value)
+                    .font(.system(.title3, design: .rounded).weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .contentTransition(.numericText())
+            }
+        }
+        .frame(width: 150)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .accessibilityElement(children: .combine)
     }
 }
 
