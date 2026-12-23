@@ -77,6 +77,14 @@ final class StressPatternsTests: XCTestCase {
         XCTAssertNil(StressPatterns.make(scores: threeAday(), restingHR: [], now: date(30, 18), dayCount: 5, calendar: calendar))
     }
 
+    func testPeakIsTheMostStressedHourOfThatDay() throws {
+        let scores = [score(19, 9, 40), score(19, 15, 30), score(19, 17, 30), score(20, 10, 60)]
+        let patterns = try XCTUnwrap(StressPatterns.make(scores: scores, restingHR: [], now: date(20, 18), dayCount: 3, calendar: calendar))
+        XCTAssertEqual(patterns.peak(on: date(19))?.hour, 15, "the earlier hour wins a tie")
+        XCTAssertEqual(patterns.peak(on: date(20))?.level, .low)
+        XCTAssertNil(patterns.peak(on: date(18)))
+    }
+
     func testBlocksGiveEachDayOneVote() throws {
         // Nov 18 has three calm morning readings, the 19th and 20th one tense
         // reading each: (12 + 81 + 81) / 3, not (3 * 12 + 2 * 81) / 5.

@@ -243,6 +243,15 @@ public struct StressPatterns: Sendable, Equatable {
         }
     }
 
+    /// The hour with the highest average stress on `day` (the start of a day),
+    /// the earlier one on a tie. Nil without readings.
+    public func peak(on day: Date) -> HourCell? {
+        cells.filter { $0.day == day }.reduce(nil) { best, cell in
+            guard let best else { return cell }
+            return cell.averageScore > best.averageScore ? cell : best
+        }
+    }
+
     static func mean(_ values: [Double]) -> Double? {
         values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
     }

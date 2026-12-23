@@ -165,8 +165,8 @@ private struct DayCountTile: View {
 // MARK: - Hour map
 
 /// When in the day stress is usually high: the answer in one sentence, then a
-/// typical day as eight bars. The day-by-day map is there for the curious,
-/// behind a button, so nobody has to decode it to get the answer.
+/// typical day as eight bars. The last seven days are behind a button, one
+/// plain sentence each.
 private struct HourMapCard: View {
     let patterns: StressPatterns
     @State private var showsDays = DemoLaunch.isEnabled && DemoLaunch.sheet == "days"
@@ -188,7 +188,7 @@ private struct HourMapCard: View {
                 withAnimation(.snappy) { showsDays.toggle() }
             } label: {
                 HStack {
-                    Text(showsDays ? tr("Hide day by day") : tr("See day by day"))
+                    Text(showsDays ? tr("Hide the last 7 days") : tr("See the last 7 days"))
                     Spacer()
                     Image(systemName: "chevron.down").rotationEffect(.degrees(showsDays ? 180 : 0))
                 }
@@ -213,21 +213,13 @@ private struct HourMapCard: View {
         return tr("You are usually most stressed from %@ and calmest from %@.", Self.hours(tense), Self.hours(calm))
     }
 
+    /// The last week, today first, one plain sentence per day.
     private var dayByDay: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(tr("Each row is one day. Read it from left to right, midnight to midnight."))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 12) {
-                ForEach(StressLevel.allCases, id: \.self) { level in
-                    LegendItem(color: level.color, title: tr(level.title))
-                }
-                LegendItem(color: Palette.track, title: tr("No data"))
+        VStack(spacing: 0) {
+            ForEach(Array(patterns.days.suffix(7).reversed())) { day in
+                DayRow(day: day, isToday: day.day == patterns.days.last?.day, peak: patterns.peak(on: day.day))
+                if day.day != patterns.days.suffix(7).first?.day { Divider() }
             }
-            .font(.caption)
-            HourMap(patterns: patterns)
-                .frame(height: HourMap.height(rows: patterns.days.count))
         }
     }
 
@@ -275,64 +267,42 @@ private struct TypicalDay: View {
     }
 }
 
-private struct HourMap: View {
-    let patterns: StressPatterns
-
-    static let labelWidth: CGFloat = 32
-    static let headerHeight: CGFloat = 14
-    static let rowHeight: CGFloat = 8
-
-    static func height(rows: Int) -> CGFloat { headerHeight + CGFloat(rows) * rowHeight }
+private struct DayRow: View {
+    let day: StressPatterns.Day
+    let isToday: Bool
+    let peak: StressPatterns.HourCell?
 
     var body: some View {
-        let rows = Dictionary(uniqueKeysWithValues: patterns.days.enumerated().map { ($1.day, $0) })
-        Canvas { context, size in
-            let cellWidth = (size.width - Self.labelWidth) / 24
-            let gap: CGFloat = 1.5
-
-            for hour in stride(from: 0, through: 18, by: 6) {
-                let x = Self.labelWidth + (CGFloat(hour) + 0.5) * cellWidth
-                context.draw(Text("\(hour):00").font(.caption2).foregroundStyle(.secondary),
-                             at: CGPoint(x: x, y: Self.headerHeight / 2))
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(isToday ? tr("Today") : day.day.formatted(.dateTime.month().day().weekday(.wide).locale(L10n.locale)))
+                    .font(.subheadline.weight(.semibold))
+                Text(sentence)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            for (index, day) in patterns.days.enumerated() {
-                let y = Self.headerHeight + CGFloat(index) * Self.rowHeight
-                // Every 7th day and today, unless today sits right under a label.
-                let last = patterns.days.count - 1
-                if index % 7 == 0 && last - index >= 3 || index == last {
-                    let label = index == last
-                        ? tr("Today")
-                        : day.day.formatted(.dateTime.month(.defaultDigits).day().locale(L10n.locale))
-                    context.draw(Text(label).font(.system(size: 8)).foregroundStyle(.secondary),
-                                 at: CGPoint(x: Self.labelWidth - 4, y: y + Self.rowHeight / 2), anchor: .trailing)
-                }
-                for hour in 0..<24 {
-                    let rect = CGRect(x: Self.labelWidth + CGFloat(hour) * cellWidth, y: y,
-                                      width: cellWidth - gap, height: Self.rowHeight - gap)
-                    context.fill(Path(roundedRect: rect, cornerRadius: 1.5), with: .color(Palette.track.opacity(0.6)))
-                }
-            }
-            for cell in patterns.cells {
-                guard let row = rows[cell.day] else { continue }
-                let rect = CGRect(x: Self.labelWidth + CGFloat(cell.hour) * cellWidth,
-                                  y: Self.headerHeight + CGFloat(row) * Self.rowHeight,
-                                  width: cellWidth - gap, height: Self.rowHeight - gap)
-                context.fill(Path(roundedRect: rect, cornerRadius: 1.5), with: .color(cell.level.color))
+            Spacer(minLength: 8)
+            if let level = day.level {
+                Pill(text: word(level), tint: level.color)
             }
         }
-        .accessibilityElement()
-        .accessibilityLabel(tr("Stress for each hour of the last 30 days"))
+        .padding(.vertical, 12)
+        .accessibilityElement(children: .combine)
     }
-}
 
-private struct LegendItem: View {
-    let color: Color
-    let title: String
+    private var sentence: String {
+        guard let peak else { return tr("No data from when you were awake") }
+        if peak.level == .low { return tr("Calm all day") }
+        if day.level == .low { return tr("Mostly calm, a little higher around %@", "\(peak.hour):00") }
+        return tr("Most stressed around %@", "\(peak.hour):00")
+    }
 
-    var body: some View {
-        HStack(spacing: 4) {
-            RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 9, height: 9)
-            Text(title).foregroundStyle(.secondary)
+    private func word(_ level: StressLevel) -> String {
+        switch level {
+        case .low: tr("Low stress")
+        case .moderate: tr("Medium stress")
+        case .high: tr("High stress")
         }
     }
 }
