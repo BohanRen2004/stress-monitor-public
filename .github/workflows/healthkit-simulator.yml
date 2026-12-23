@@ -104,7 +104,8 @@ jobs:
             -only-testing:StressMonitorUITests \
             -resultBundlePath out/HealthSeed.xcresult \
             CODE_SIGN_IDENTITY=- 2>&1 | tee out/uitest.log | grep -E "Test Case|error|failed|passed|\*\*" || true
-          grep -q "Test Suite 'HealthSeedUITests' passed" out/uitest.log || grep -q "TEST SUCCEEDED" out/uitest.log
+          grep -q "Test Suite 'HealthSeedUITests' passed" out/uitest.log || grep -q "TEST SUCCEEDED" out/uitest.log \
+            || { grep -A60 "HEALTH-SHEET-DUMP" out/uitest.log | cut -c1-200 | head -200; exit 1; }
 
       - name: Collect the diagnostics export
         if: always()
