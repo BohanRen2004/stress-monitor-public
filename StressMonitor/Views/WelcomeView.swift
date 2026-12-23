@@ -39,8 +39,20 @@ struct WelcomeView: View {
                     message: tr("Next, your iPhone asks which health data the app may read. Please turn everything on: whatever is off stays empty in the app. There is no account, and nothing is uploaded.")
                 ).tag(2)
             }
-            .tabViewStyle(.page(indexDisplayMode: .always))
-            .indexViewStyle(.page(backgroundDisplayMode: .always))
+            .tabViewStyle(.page(indexDisplayMode: .never))
+
+            // The system dots mark the current page in white, which vanishes
+            // on this light background.
+            HStack(spacing: 8) {
+                ForEach(0..<Self.pageCount, id: \.self) { index in
+                    Capsule()
+                        .fill(index == page ? Palette.accent : Color.secondary.opacity(0.35))
+                        .frame(width: index == page ? 20 : 8, height: 8)
+                }
+            }
+            .animation(.snappy, value: page)
+            .padding(.bottom, 8)
+            .accessibilityHidden(true)
 
             Button(action: next) {
                 Text(isLastPage ? tr("Continue") : tr("Next"))
@@ -102,6 +114,6 @@ private struct WelcomePage: View {
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 32)
-        .padding(.bottom, 56) // Clear of the page dots.
+        .padding(.vertical, 24)
     }
 }

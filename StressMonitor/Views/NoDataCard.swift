@@ -31,7 +31,7 @@ struct NoDataCard: View {
             reason(
                 number: 2,
                 title: tr("Your Apple Watch has not measured yet"),
-                detail: tr("Wear it and sit still for a few minutes. The first result can take a few hours.")
+                detail: tr("Wear it and sit still for a few minutes. The first measurement can take a few hours to show up here.")
             )
             VStack(spacing: 10) {
                 Button {

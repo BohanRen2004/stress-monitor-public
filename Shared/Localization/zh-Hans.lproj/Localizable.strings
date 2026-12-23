@@ -447,7 +447,7 @@
 "Access is not turned on" = "没有打开读取权限";
 "In the Health app, tap your picture at the top right, then Apps, then %@, and turn everything on." = "打开“健康” App，点右上角的头像，再点“App”，选择“%@”，把开关全部打开。";
 "Your Apple Watch has not measured yet" = "手表还没有测量";
-"Wear it and sit still for a few minutes. The first result can take a few hours." = "戴好手表，安静坐几分钟。第一次有结果可能要等几个小时。";
+"Wear it and sit still for a few minutes. The first measurement can take a few hours to show up here." = "戴好手表，安静坐几分钟。第一次测到的数据可能要过几个小时才会出现在这里。";
 "Open the Health app" = "打开“健康” App";
 "Check again" = "重新检查";
 "Checking…" = "正在读取…";
