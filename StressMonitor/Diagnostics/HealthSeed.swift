@@ -80,14 +80,27 @@ final class HealthSeed {
         }
     }
 
+    /// On a CI Simulator HealthKit sometimes gives up with "Authorization
+    /// session timed out" instead of returning an answer, so ask again. Any other error, or a third timeout, fails the seed.
+    private func requestPermission(_ types: Set<HKSampleType>) async throws {
+        for attempt in 1...3 {
+            status = "waiting for Health permission (attempt \(attempt))"
+            do {
+                return try await store.requestAuthorization(toShare: types, read: Set(types.map { $0 as HKObjectType }))
+            } catch {
+                guard attempt < 3, error.localizedDescription.contains("timed out") else { throw error }
+                try await Task.sleep(for: .seconds(2))
+            }
+        }
+    }
+
     private func seed() async throws {
         let recorder = DiagnosticsRecorder.shared
         let now = Date()
         let calendar = Calendar.current
 
-        status = "waiting for Health permission"
         let types: Set<HKSampleType> = [sdnn, heartRate, resting, HKObjectType.workoutType()]
-        try await store.requestAuthorization(toShare: types, read: Set(types.map { $0 as HKObjectType }))
+        try await requestPermission(types)
 
         // Start from nothing, whatever an earlier run left behind.
         UserDefaults.standard.set(false, forKey: DiagnosticsRecorder.recordingKey)

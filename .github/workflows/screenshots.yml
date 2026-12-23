@@ -77,6 +77,7 @@ jobs:
           shoot 1-today-top     -tab today
           shoot 2-today-recovery -tab today -scroll recovery
           shoot 3-today-sleep   -tab today -scroll sleep
+          shoot 3b-today-vitals -tab today -scroll vitals
           shoot 4-today-strain  -tab today -scroll strain
           shoot 4b-today-journal -tab today -scroll journal
           shoot 4c-today-impact -tab today -scroll impact
@@ -87,6 +88,13 @@ jobs:
           shoot 7b-stress-trend -tab stress -scroll trend
           shoot 7c-stress-feel  -tab stress -scroll feel
           shoot 7e-stress-insight -tab stress -scroll insight
+          shoot 7f-stress-summary -tab stress -scroll summary
+          shoot 7g-stress-reading -tab stress -scroll reading
+          shoot 10-trends       -tab trends
+          shoot 10b-trends-hours -tab trends -scroll hours
+          shoot 10e-trends-days -tab trends -scroll hours -sheet days
+          shoot 10c-trends-levels -tab trends -scroll levels
+          shoot 10d-trends-heart -tab trends -scroll heart
           shoot 7d-breathe      -tab stress -sheet breathe
           shoot 8-heart         -tab heart
           shoot 9-settings      -tab settings
@@ -99,6 +107,8 @@ jobs:
           shoot dark-7b-stress-trend -tab stress -scroll trend
           shoot dark-7c-stress-feel -tab stress -scroll feel
           shoot dark-8-heart     -tab heart
+          shoot dark-10b-trends-hours -tab trends -scroll hours
+          shoot dark-3b-today-vitals -tab today -scroll vitals
           xcrun simctl ui "$PHONE" appearance light
           # Simplified Chinese, as picked in Settings
           zh="-appLanguage zh-Hans -AppleLanguages (zh-Hans)"
@@ -112,6 +122,12 @@ jobs:
           shoot zh-7c-stress-feel -tab stress -scroll feel $zh
           shoot zh-7e-stress-insight -tab stress -scroll insight $zh
           shoot zh-8-heart      -tab heart $zh
+          shoot zh-3b-today-vitals -tab today -scroll vitals $zh
+          shoot zh-7f-stress-summary -tab stress -scroll summary $zh
+          shoot zh-7g-stress-reading -tab stress -scroll reading $zh
+          shoot zh-10-trends    -tab trends $zh
+          shoot zh-10b-trends-hours -tab trends -scroll hours $zh
+          shoot zh-10e-trends-days -tab trends -scroll hours -sheet days $zh
           shoot zh-9-settings   -tab settings $zh
           # Hidden diagnostics screen with demo data (no Watch, no HealthKit in CI)
           diag="-tab settings -diagnostics YES"

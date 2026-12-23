@@ -26,6 +26,10 @@ final class StressViewModel {
     private(set) var latestHeartRate: Double?
     private(set) var todayRestingHR: Double?
     private(set) var isDemo = false
+    /// Today's average HRV and resting heart rate against the days before.
+    private(set) var comparison: RecentComparison?
+
+    var daySummary: DayStressSummary? { DayStressSummary.make(scores: todayScores) }
 
     var current: StressScore? { todayScores.last }
 
@@ -128,6 +132,11 @@ final class StressViewModel {
         )
 
         self.latestHeartRate = latestHeartRate
+        let awake = SleepAnalyzer.split(
+            hrv.filter { !scorer.isAffectedByWorkout($0, workouts: workouts) },
+            sessions: SleepAnalyzer.sleepSessions(sleep)
+        ).awake
+        comparison = RecentComparison.make(awake: awake, restingHR: restingHR, now: now, calendar: calendar)
         todayRestingHR = analysis.todayRestingHR
         baseline = analysis.baseline
         todayScores = analysis.todayScores

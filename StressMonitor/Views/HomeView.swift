@@ -88,10 +88,14 @@ struct HomeView: View {
             if let score = model.current, let baseline = model.baseline {
                 ScreenSubtitle(isDemo: model.isDemo)
                 ScoreCard(score: score, baseline: baseline, calibratedDays: model.baselineConfig.calibratedDays)
-                MetricsCard(score: score, baseline: baseline,
-                            latestHeartRate: model.latestHeartRate, todayRestingHR: model.todayRestingHR)
+                if let comparison = model.comparison {
+                    TodaySummaryCard(comparison: comparison, summary: model.daySummary).id("summary")
+                }
                 TodayTrendChart(scores: model.todayScores, sleep: model.todaySleep,
                                 moods: WellbeingLog.shared.moodEntries(on: .now)).id("trend")
+                LatestReadingCard(score: score, baseline: baseline).id("reading")
+                MetricsCard(score: score, baseline: baseline,
+                            latestHeartRate: model.latestHeartRate, todayRestingHR: model.todayRestingHR)
             }
         }
     }
