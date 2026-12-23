@@ -83,7 +83,7 @@ swift test --package-path Packages/StressCore
 上真机前：
 
 1. App 的身份只在 `project.yml` 的 `APP_BUNDLE_ID` 和 `APP_GROUP_ID` 两处设置，手表、复杂功能的 Bundle ID 和 App Group 都由它们推出来。
-2. 上 TestFlight：在 GitHub 仓库设置里填好变量 `APPLE_TEAM_ID` 和三个密钥（见 `.github/workflows/testflight.yml` 顶部），然后在 Actions 里手动运行 TestFlight 工作流。`scripts/verify_bundle.py` 会先检查手表是否内嵌、ID 是否一致、HealthKit 权限是否签进去。
+2. 上 TestFlight：在 GitHub 仓库设置的 Secrets 里填好四个值（见 `.github/workflows/testflight.yml` 顶部），然后在 Actions 里手动运行 TestFlight 工作流：先选 `sign`（签名并检查，首次会向 Apple 注册 Bundle ID），在 App Store Connect 建好 App 后再选 `upload`。选 `package` 只打包检查，不需要任何密钥。`scripts/verify_bundle.py` 会先检查手表是否内嵌、ID 是否一致、HealthKit 权限是否签进去。
 3. 用配对了 Apple Watch 的 iPhone 运行才有真实数据。iPhone 模拟器上点右上角 “Demo data”，手表用启动参数 `-demo YES`（手表上已去掉演示按钮）进入演示模式（只在 Debug 构建里有）。手表截图参数：`-page today`、`-scroll sleep|mood|breathe|activity`、`-sheet detail|breathe|mood`。
 
 ## 路线图

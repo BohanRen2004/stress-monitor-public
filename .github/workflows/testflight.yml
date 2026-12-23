@@ -1,43 +1,61 @@
 # Signs the app and uploads it to TestFlight from a GitHub-hosted Mac.
-# Run it by hand: Actions > TestFlight > Run workflow.
+# Run it by hand: Actions > TestFlight > Run workflow, and pick a mode:
+#   package  build and check the app only; needs no Apple account or secrets
+#   sign     also sign for distribution and check the result; the first run
+#            registers the bundle IDs with Apple
+#   upload   also upload to TestFlight; needs the app to exist in App Store Connect
 #
-# Needs, set once in Settings > Secrets and variables > Actions:
-#   Variable APPLE_TEAM_ID   10-character Team ID (not secret)
-#   Secret   ASC_KEY_ID      App Store Connect API key ID
-#   Secret   ASC_ISSUER_ID   App Store Connect issuer ID
-#   Secret   ASC_KEY_P8      full text of the AuthKey_XXXX.p8 file
-# Signing is automatic: Xcode uses the API key to register the bundle IDs,
-# App Group and capabilities and to create cloud-managed certificates, so
-# no certificate or password is ever stored here.
+# sign and upload need four secrets, set once in
+# Settings > Secrets and variables > Actions > Secrets:
+#   APPLE_TEAM_ID   10-character Team ID (a secret only so that logs mask it)
+#   ASC_KEY_ID      App Store Connect API key ID (team key, Admin role)
+#   ASC_ISSUER_ID   App Store Connect issuer ID
+#   ASC_KEY_P8      full text of the AuthKey_XXXX.p8 file
+# Signing is automatic with a certificate that Apple keeps, so no certificate
+# or password is ever stored here.
+#
+# This repository is public and so are its logs: xcodebuild runs through
+# quiet_xcodebuild.sh, and no signed file is saved as an artifact.
 name: TestFlight
 
 on:
   workflow_dispatch:
     inputs:
-      upload:
-        description: "Upload to TestFlight (off = sign and verify only)"
-        type: boolean
-        default: true
+      mode:
+        description: "How far to go"
+        type: choice
+        options: [package, sign, upload]
+        default: package
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
 
 jobs:
   testflight:
     runs-on: macos-26
     timeout-minutes: 60
     env:
-      TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
-      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
       # Must go up with every upload of the same version.
       BUILD_NUMBER: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      - name: Check settings
+      - name: Check secrets
+        if: ${{ inputs.mode != 'package' }}
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           missing=0
-          for name in TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
-            if [ -z "${!name}" ]; then echo "::error::$name is not set (see the top of testflight.yml)"; missing=1; fi
+          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            if [ -z "${!name}" ]; then echo "::error::Secret $name is not set (see the top of testflight.yml)"; missing=1; fi
           done
           [ "$missing" = 0 ]
 
@@ -51,57 +69,77 @@ jobs:
           brew install xcodegen
           xcodegen generate
 
-      - name: Install API key
+      # Not signed here: that would need a development profile, which Apple
+      # refuses to a team with no registered device. The export signs instead.
+      - name: Archive
         run: |
-          umask 077
-          mkdir -p "$RUNNER_TEMP/keys"
-          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
-          echo "KEY_PATH=$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
           echo "ARCHIVE=$RUNNER_TEMP/StressMonitor.xcarchive" >> "$GITHUB_ENV"
-
-      - name: Archive (signed)
-        run: |
-          xcodebuild archive \
+          scripts/quiet_xcodebuild.sh archive \
             -project StressMonitor.xcodeproj \
             -scheme StressMonitor \
             -destination 'generic/platform=iOS' \
             -configuration Release \
-            -archivePath "$ARCHIVE" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$KEY_PATH" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            DEVELOPMENT_TEAM="$TEAM_ID" \
-            CODE_SIGN_STYLE=Automatic \
+            -archivePath "$RUNNER_TEMP/StressMonitor.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
 
-      - name: Verify the signed bundle
-        run: python3 scripts/verify_bundle.py "$ARCHIVE/Products/Applications/StressMonitor.app" --signed --build "$BUILD_NUMBER"
-
-      - name: Export and upload to TestFlight
-        if: ${{ inputs.upload }}
+      - name: Embed entitlements and check the archive
         run: |
-          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          APP="$ARCHIVE/Products/Applications/StressMonitor.app"
+          python3 scripts/embed_entitlements.py "$APP"
+          python3 scripts/verify_bundle.py "$APP" --entitlements --build "$BUILD_NUMBER"
+
+      - name: Sign for distribution and check the signed app
+        if: ${{ inputs.mode != 'package' }}
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/key.p8"
+          for destination in export upload; do
+            cat > "$RUNNER_TEMP/keys/$destination.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
           <dict>
             <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
-            <key>teamID</key><string>$TEAM_ID</string>
+            <key>destination</key><string>$destination</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
             <key>signingStyle</key><string>automatic</string>
             <key>manageAppVersionAndBuildNumber</key><false/>
             <key>uploadSymbols</key><true/>
             <key>testFlightInternalTestingOnly</key><true/>
           </dict>
           </plist>
-          EOF
-          xcodebuild -exportArchive \
+          PLIST
+          done
+          scripts/quiet_xcodebuild.sh -exportArchive \
             -archivePath "$ARCHIVE" \
-            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportOptionsPlist "$RUNNER_TEMP/keys/export.plist" \
             -exportPath "$RUNNER_TEMP/export" \
             -allowProvisioningUpdates \
-            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/key.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          unzip -q "$RUNNER_TEMP"/export/*.ipa -d "$RUNNER_TEMP/ipa"
+          python3 scripts/verify_bundle.py "$RUNNER_TEMP/ipa/Payload/StressMonitor.app" --signed --build "$BUILD_NUMBER"
+
+      - name: Upload to TestFlight
+        if: ${{ inputs.mode == 'upload' }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          scripts/quiet_xcodebuild.sh -exportArchive \
+            -archivePath "$ARCHIVE" \
+            -exportOptionsPlist "$RUNNER_TEMP/keys/upload.plist" \
+            -exportPath "$RUNNER_TEMP/upload" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/key.p8" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           echo "Uploaded build $BUILD_NUMBER. It appears in App Store Connect > TestFlight after Apple finishes processing."

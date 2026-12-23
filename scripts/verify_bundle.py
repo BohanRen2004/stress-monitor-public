@@ -1,13 +1,14 @@
 """Checks a built StressMonitor.app before it goes anywhere near TestFlight.
 
-    python3 scripts/verify_bundle.py path/to/StressMonitor.app [--signed] [--build N]
+    python3 scripts/verify_bundle.py path/to/StressMonitor.app [--entitlements | --signed] [--build N]
 
 Always checked: the Watch app and its complication are embedded where iOS
 expects them, all bundle IDs share one prefix, the Watch points back at the
 iPhone app, the App Group matches, Health usage strings and the app icon are
 present, and the entitlement files ask for HealthKit and background delivery.
-With --signed (an archive), the entitlements actually signed into each
-binary are checked too, with the App Group and team resolved.
+With --entitlements, the entitlements actually signed into each binary are
+checked too, with the App Group resolved. --signed (an exported app) also
+checks that one team signed all three for distribution.
 """
 
 import plistlib
@@ -52,6 +53,7 @@ def main() -> None:
         del argv[i:i + 2]
     args = [a for a in argv if not a.startswith("--")]
     signed = "--signed" in argv
+    entitlements = signed or "--entitlements" in argv
     if len(args) != 1:
         sys.exit(__doc__)
     phone = Path(args[0])
@@ -107,7 +109,7 @@ def main() -> None:
     for name, e in (("Watch", ew), ("Widgets", ex)):
         check(e.get("com.apple.security.application-groups") == ["$(APP_GROUP_ID)"], f"{name}: App Group from APP_GROUP_ID")
 
-    if signed:
+    if entitlements:
         print("Signed entitlements")
         sp, sw, sx = (signed_entitlements(b) for b in (phone, watch, widget))
         for name, e in (("iPhone", sp), ("Watch", sw)):
@@ -115,6 +117,8 @@ def main() -> None:
             check(e.get("com.apple.developer.healthkit.background-delivery") is True, f"{name}: background delivery signed in")
         for name, e in (("Watch", sw), ("Widgets", sx)):
             check(e.get("com.apple.security.application-groups") == [group], f"{name}: App Group {group} signed in")
+    if signed:
+        print("Distribution signature")
         teams = {e.get("com.apple.developer.team-identifier") for e in (sp, sw, sx)}
         check(len(teams) == 1 and None not in teams, f"one team signs all three: {teams}")
         check(sp.get("get-task-allow") is not True, "not a debug-signed build (get-task-allow off)")
