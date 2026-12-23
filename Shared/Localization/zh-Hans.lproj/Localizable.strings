@@ -419,7 +419,7 @@
 "No single part stands out; HRV and heart rate are each a little off your usual." = "没有哪一项特别突出，HRV 和心率都略微偏离你的常态。";
 "One high reading is common. Several in a row are a good reason for a break." = "偶尔一次高读数很常见；连续几次偏高就该休息一下了。";
 "When you are most stressed" = "一天里什么时候压力大";
-"You are usually most stressed from %@ and calmest from %@." = "你通常 %1$@ 压力最大，%2$@ 最放松。";
+"You are usually most stressed from %@ and calmest from %@." = "你通常 %1$@ 压力最大，\n%2$@ 最放松。";
 "No time of day stands out yet." = "目前没有哪个时段的压力特别高。";
 "The taller the bar, the higher your usual stress at that time. No bar: no data from when you were awake, for example because you were asleep." = "柱子越高，平时那段时间压力越大。没有柱子，表示没有清醒时的数据，比如你在睡觉。";
 "See day by day" = "看每一天";
