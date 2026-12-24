@@ -34,7 +34,26 @@ concurrency:
   group: testflight
 
 jobs:
+  # Macs are often queued for a long time, so a wrong secret is caught here first.
+  key:
+    if: ${{ inputs.mode != 'package' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the API key with Apple
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: python3 scripts/check_api_key.py
+
   testflight:
+    needs: key
+    if: ${{ !cancelled() && needs.key.result != 'failure' }}
     runs-on: macos-26
     timeout-minutes: 60
     env:
@@ -44,20 +63,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-
-      - name: Check secrets
-        if: ${{ inputs.mode != 'package' }}
-        env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: |
-          missing=0
-          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
-            if [ -z "${!name}" ]; then echo "::error::Secret $name is not set (see the top of testflight.yml)"; missing=1; fi
-          done
-          [ "$missing" = 0 ]
 
       - name: Select newest Xcode
         run: |
