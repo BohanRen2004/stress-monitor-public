@@ -139,6 +139,10 @@ private struct NowPage: View {
                     : tr("Apple Watch measures HRV while you are still.")
             )
 
+        case .noData:
+            waiting(symbol: "questionmark", title: tr("No data yet"),
+                    detail: tr("Turn access on in the Health app on iPhone, then sit still for a few minutes."))
+
         case .collecting(let days, let needed):
             waiting(symbol: "chart.line.uptrend.xyaxis", title: tr("Learning your baseline"),
                     detail: tr("%@ of %@ days so far", "\(days)", "\(needed)"))
@@ -358,12 +362,4 @@ struct UpdatedLine: View {
                 .onLongPressGesture(minimumDuration: 2) { router.showsDiagnostics = true }
         }
     }
-}
-
-/// "just now", "12 min ago", "3 h ago".
-func timeAgo(_ date: Date, now: Date) -> String {
-    let minutes = max(0, Int(now.timeIntervalSince(date) / 60))
-    if minutes < 1 { return tr("just now") }
-    if minutes < 60 { return tr("%@ min ago", "\(minutes)") }
-    return tr("%@ h ago", "\(minutes / 60)")
 }

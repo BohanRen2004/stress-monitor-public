@@ -45,7 +45,6 @@
 "ECG" = "心电图";
 "Efficiency" = "睡眠效率";
 "Estimated physiological stress from your latest HRV reading." = "根据最近一次 HRV 读数估算的生理压力。";
-"Estimated physiological stress, from the HRV reading at %@." = "估算的生理压力，来自 %@ 的 HRV 读数。";
 "Estimated physiological stress. Not a medical measurement." = "估算的生理压力，不是医学测量。";
 "Experimental. Shows ECG recordings from Apple's ECG app and blood pressure from a cuff synced to Apple Health. StressMonitor does not diagnose any heart condition." = "测试功能。显示 Apple“心电图” App 的记录，以及同步到“健康” App 的血压计读数。StressMonitor 不诊断任何心脏疾病。";
 "HRV %@ ms · %@" = "HRV %1$@ ms · %2$@";
@@ -63,7 +62,7 @@
 "Last 14 days" = "近 14 天";
 "Latest reading today" = "今天最新一次读数";
 "Lead I-like trace from Apple Watch. Grid lines are 1 second apart; scroll sideways to see the whole recording." = "Apple Watch 记录的类 I 导联波形。网格线间隔 1 秒，左右滑动查看完整记录。";
-"Learning your baseline" = "正在学习你的基线";
+"Learning your baseline" = "正在了解你平时的水平";
 "Low" = "低";
 "Low recovery" = "恢复不足";
 "Metric" = "指标";
@@ -433,3 +432,39 @@
 "Medium stress" = "压力中等";
 "High stress" = "压力高";
 "Mostly calm, a little higher around %@" = "大部分时间轻松，%@ 左右稍高";
+
+/* V0.12: beginner pass (introduction, missing data, stress first, old readings, dials in words). */
+"See your stress at a glance" = "一眼看懂你的压力";
+"Open the app and it tells you in plain words whether your stress is high right now, and when it is time for a break." = "打开就能看到：现在压力大不大，是不是该歇一歇了。";
+"Just wear your Apple Watch" = "戴好 Apple Watch 就行";
+"It measures by itself while you sit still. The app first needs about 7 days to learn what is usual for you. After that, your stress shows up on its own." = "你安静坐着时，手表会自动测量。App 先用大约 7 天了解你平时的样子，之后就会自动显示你的压力。";
+"Your data stays with you" = "数据只留在你的设备上";
+"Next, your iPhone asks which health data the app may read. Please turn everything on: whatever is off stays empty in the app. There is no account, and nothing is uploaded." = "接下来，iPhone 会问你允许读取哪些健康数据。请全部打开，没打开的内容在 App 里会是空的。不用注册账号，数据也不会上传。";
+"Continue" = "继续";
+"Next" = "下一步";
+"No stress data yet" = "还没有读到压力数据";
+"It is usually one of these two things:" = "通常是下面两个原因之一：";
+"Access is not turned on" = "没有打开读取权限";
+"In the Health app, tap your picture at the top right, then Apps, then %@, and turn everything on." = "打开“健康” App，点右上角的头像，再点“App”，选择“%@”，把开关全部打开。";
+"Your Apple Watch has not measured yet" = "手表还没有测量";
+"Wear it and sit still for a few minutes. The first measurement can take a few hours to show up here." = "戴好手表，安静坐几分钟。第一次测到的数据可能要过几个小时才会出现在这里。";
+"Open the Health app" = "打开“健康” App";
+"Check again" = "重新检查";
+"Checking…" = "正在读取…";
+"Reading your health data" = "正在读取健康数据";
+"Last stress" = "上次压力";
+"Getting to know you" = "正在了解你平时的样子";
+"%@ of %@ days done. Keep wearing your Apple Watch; your stress appears here by itself." = "已完成 %1$@ / %2$@ 天。照常戴着手表，之后这里会自动显示你的压力。";
+"No stress result yet today" = "今天还没有压力结果";
+"Sit still for a few minutes while awake and your Apple Watch measures by itself." = "醒着时安静坐几分钟，手表会自动测量。";
+"You are doing fine. Carry on." = "状态不错，照常就好。";
+"A short pause would do you good." = "歇一小会儿会更舒服。";
+"Take a break and breathe slowly a few times." = "歇一会儿，慢慢呼吸几次。";
+"Relaxed" = "轻松";
+"Tense" = "紧张";
+"Tired" = "疲惫";
+"Fresh" = "充沛";
+"%@ of 100" = "%@ / 100";
+"Measured %@ (%@)" = "%1$@测量（%2$@）";
+"No data yet" = "还没有数据";
+"Turn access on in the Health app on iPhone, then sit still for a few minutes." = "请在 iPhone 的“健康”里打开权限，再安静坐几分钟。";

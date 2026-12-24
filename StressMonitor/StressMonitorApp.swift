@@ -10,6 +10,15 @@ struct StressMonitorApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(AppLanguage.storageKey) private var language = AppLanguage.system.rawValue
 
+    /// The introduction comes before the tabs, because opening a tab asks for
+    /// Health access straight away.
+    private enum Gate { case checking, welcome, app }
+    @State private var gate: Gate = {
+        if DemoLaunch.welcomePage != nil { return .welcome }
+        // Screenshot and Simulator test runs go straight to the app.
+        return DemoLaunch.isEnabled || DemoLaunch.seedsHealth || DemoLaunch.opensDiagnostics ? .app : .checking
+    }()
+
     init() {
         WatchSync.shared.activate()
         // Hidden diagnostics mode: set up its HealthKit observers at launch so
@@ -22,22 +31,20 @@ struct StressMonitorApp: App {
 
     var body: some Scene {
         WindowGroup {
-            TabView(selection: $tab) {
-                TodayView()
-                    .tabItem { Label(tr("Today"), systemImage: "gauge.with.dots.needle.67percent") }
-                    .tag("today")
-                HomeView()
-                    .tabItem { Label(tr("Stress"), systemImage: "waveform.path.ecg") }
-                    .tag("stress")
-                TrendsView()
-                    .tabItem { Label(tr("Trends"), systemImage: "chart.bar.xaxis") }
-                    .tag("trends")
-                HeartView()
-                    .tabItem { Label(tr("Heart"), systemImage: "heart.text.square") }
-                    .tag("heart")
-                SettingsView()
-                    .tabItem { Label(tr("Settings"), systemImage: "gearshape") }
-                    .tag("settings")
+            Group {
+                switch gate {
+                case .checking:
+                    Palette.background.ignoresSafeArea()
+                        .task {
+                            // Someone who already answered the Health sheet
+                            // (an update from an older version) skips the introduction.
+                            gate = await HealthKitService.shared.needsAuthorizationRequest() ? .welcome : .app
+                        }
+                case .welcome:
+                    WelcomeView(startPage: (DemoLaunch.welcomePage ?? 1) - 1) { gate = .app }
+                case .app:
+                    tabs
+                }
             }
             // Rebuild every screen when the language changes; the view models
             // (and the data they loaded) stay.
@@ -48,12 +55,6 @@ struct StressMonitorApp: App {
             .environment(heart)
             .environment(today)
             .environment(trends)
-            .task {
-                // Load the stress score at launch whichever tab is open: this is
-                // also what sends the 30-day baseline to the Watch.
-                guard !DemoLaunch.isEnabled, !DemoLaunch.seedsHealth else { return }
-                await model.load()
-            }
             #if DEBUG
             // Simulator test: shows the seeding progress for the UI test to read.
             .overlay(alignment: .bottom) {
@@ -76,6 +77,32 @@ struct StressMonitorApp: App {
                 guard heart.phase == .loaded else { return }
                 Task { try? await heart.matchStress(baseline: baseline) }
             }
+        }
+    }
+
+    private var tabs: some View {
+        TabView(selection: $tab) {
+            TodayView(openStress: { tab = "stress" })
+                .tabItem { Label(tr("Today"), systemImage: "gauge.with.dots.needle.67percent") }
+                .tag("today")
+            HomeView()
+                .tabItem { Label(tr("Stress"), systemImage: "waveform.path.ecg") }
+                .tag("stress")
+            TrendsView()
+                .tabItem { Label(tr("Trends"), systemImage: "chart.bar.xaxis") }
+                .tag("trends")
+            HeartView()
+                .tabItem { Label(tr("Heart"), systemImage: "heart.text.square") }
+                .tag("heart")
+            SettingsView()
+                .tabItem { Label(tr("Settings"), systemImage: "gearshape") }
+                .tag("settings")
+        }
+        .task {
+            // Load the stress score at launch whichever tab is open: this is
+            // also what sends the 30-day baseline to the Watch.
+            guard !DemoLaunch.isEnabled, !DemoLaunch.seedsHealth else { return }
+            await model.load()
         }
     }
 }

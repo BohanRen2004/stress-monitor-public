@@ -9,6 +9,8 @@ final class TodayViewModel {
         case idle
         case loading
         case loaded
+        /// Health returned nothing for any card: no access, or a brand-new Watch.
+        case noData
         case unavailable
         case failed(String)
     }
@@ -48,6 +50,8 @@ final class TodayViewModel {
             if case .failed = phase { await load() }
             return
         }
+        // Back from turning access on in the Health app.
+        if phase == .noData { return await load() }
         if now.timeIntervalSince(loadedAt) > 10 * 60 || !calendar.isDate(loadedAt, inSameDayAs: now) {
             await load()
         }
@@ -98,7 +102,8 @@ final class TodayViewModel {
                 profile: profile,
                 vitals: [.respiratoryRate: breathing, .oxygenSaturation: oxygen, .wristTemperature: temperature]
             )
-            phase = .loaded
+            let hasNothing = try await [sleep.isEmpty, heartRate.isEmpty, hrv.isEmpty, restingHR.isEmpty].allSatisfy { $0 }
+            phase = hasNothing ? .noData : .loaded
             loadedAt = now
         } catch {
             phase = .failed(error.localizedDescription)
@@ -121,7 +126,7 @@ final class TodayViewModel {
         // The weekly recap counts check-ins and breathing too.
         WellbeingLog.shared.loadDemo(now: now)
         if let report { WellbeingLog.shared.loadDemoJournal(days: report.days) }
-        phase = .loaded
+        phase = DemoLaunch.state == "nodata" ? .noData : .loaded
     }
     #endif
 

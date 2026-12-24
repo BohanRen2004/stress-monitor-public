@@ -10,6 +10,8 @@ final class TrendsViewModel {
         case idle
         case loading
         case loaded
+        /// Health returned no HRV at all: no access, or nothing measured yet.
+        case noData
         /// Not enough history yet to know what "normal" is for this person.
         case collecting(days: Int, needed: Int)
         /// A baseline, but no reading taken awake in the whole period.
@@ -45,6 +47,8 @@ final class TrendsViewModel {
             if case .failed = phase { await load() }
             return
         }
+        // Back from turning access on in the Health app.
+        if phase == .noData { return await load() }
         if now.timeIntervalSince(loadedAt) > 30 * 60 || !calendar.isDate(loadedAt, inSameDayAs: now) {
             await load()
         }
@@ -98,7 +102,7 @@ final class TrendsViewModel {
                                                    config: config, calendar: calendar) else {
             let days = Set(awake.filter { $0.date < startOfToday }.map { calendar.startOfDay(for: $0.date) }).count
             patterns = nil
-            phase = .collecting(days: days, needed: config.minimumDays)
+            phase = hrv.isEmpty ? .noData : .collecting(days: days, needed: config.minimumDays)
             return
         }
         let historyStart = calendar.date(byAdding: .day, value: -(2 * Self.dayCount - 1), to: startOfToday)!

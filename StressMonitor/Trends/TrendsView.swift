@@ -60,6 +60,8 @@ struct TrendsView: View {
             MessageCard(title: tr("Health data unavailable"), message: tr("Use an iPhone paired with an Apple Watch."))
         case .failed(let message):
             MessageCard(title: tr("Could not read Health data"), message: message)
+        case .noData:
+            NoDataCard { await model.load() }
         case .collecting(let days, let needed):
             MessageCard(
                 title: tr("Learning your baseline"),

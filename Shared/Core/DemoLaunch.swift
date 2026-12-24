@@ -14,6 +14,17 @@ enum DemoLaunch {
     /// Which iPhone tab to open: today, stress, trends, heart or settings.
     static var tab: String? { UserDefaults.standard.string(forKey: "tab") }
 
+    /// Shows a page of the first-launch introduction, 1 to 3 (`-demo YES -welcome 1`).
+    static var welcomePage: Int? {
+        guard isEnabled else { return nil }
+        let page = UserDefaults.standard.integer(forKey: "welcome")
+        return page > 0 ? page : nil
+    }
+
+    /// Demo data in a special state: nodata (nothing in Health) or stale (last
+    /// reading over 4 hours old).
+    static var state: String? { UserDefaults.standard.string(forKey: "state") }
+
     /// Opens the hidden diagnostics screen straight away (`-diagnostics YES`).
     /// With `-demo YES` it shows made-up data; without, real data.
     static var opensDiagnostics: Bool {
