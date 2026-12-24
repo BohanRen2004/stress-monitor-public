@@ -16,6 +16,8 @@ import time
 import urllib.error
 import urllib.request
 
+APP_ID = "io.github.bohanren2004.stressmonitor"
+
 
 def b64(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
@@ -60,11 +62,16 @@ def main() -> None:
     token = message + "." + b64(raw_signature(signed.stdout))
 
     request = urllib.request.Request(
-        "https://api.appstoreconnect.apple.com/v1/bundleIds?limit=1", headers={"Authorization": f"Bearer {token}"}
+        "https://api.appstoreconnect.apple.com/v1/bundleIds?limit=200", headers={"Authorization": f"Bearer {token}"}
     )
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
             print(f"Apple accepted the key (HTTP {response.status}).")
+            registered = {b["attributes"]["identifier"] for b in json.load(response)["data"]}
+        ours = sorted(i for i in registered if i.startswith(APP_ID))
+        print("Registered bundle IDs of this app: " + (", ".join(ours) or "none yet"))
+        if "\r" in env["ASC_KEY_P8"]:
+            print("ASC_KEY_P8 has Windows line ends; the workflow removes them.")
     except urllib.error.HTTPError as error:
         body = json.loads(error.read() or b"{}")
         codes = [e.get("code", "?") for e in body.get("errors", [])]
