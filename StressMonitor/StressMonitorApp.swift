@@ -6,7 +6,7 @@ struct StressMonitorApp: App {
     @State private var heart = HeartViewModel()
     @State private var today = TodayViewModel()
     @State private var trends = TrendsViewModel()
-    @State private var tab = DemoLaunch.tab ?? "today"
+    @State private var router = AppRouter()
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(AppLanguage.storageKey) private var language = AppLanguage.system.rawValue
 
@@ -34,7 +34,7 @@ struct StressMonitorApp: App {
             Group {
                 switch gate {
                 case .checking:
-                    Palette.background.ignoresSafeArea()
+                    Theme.unsure.background.ignoresSafeArea()
                         .task {
                             // Someone who already answered the Health sheet
                             // (an update from an older version) skips the introduction.
@@ -43,18 +43,24 @@ struct StressMonitorApp: App {
                 case .welcome:
                     WelcomeView(startPage: (DemoLaunch.welcomePage ?? 1) - 1) { gate = .app }
                 case .app:
-                    tabs
+                    if DemoLaunch.tab == "settings" {
+                        // The Simulator test needs the settings on their own.
+                        SettingsView().task { await loadAtLaunch() }
+                    } else {
+                        tabs
+                    }
                 }
             }
             // Rebuild every screen when the language changes; the view models
             // (and the data they loaded) stay.
             .id(language)
             .environment(\.locale, AppLanguage(rawValue: language)?.locale ?? .autoupdatingCurrent)
-            .tint(Palette.accent)
+            .tint(Theme.plain.ink)
             .environment(model)
             .environment(heart)
             .environment(today)
             .environment(trends)
+            .environment(router)
             #if DEBUG
             // Simulator test: shows the seeding progress for the UI test to read.
             .overlay(alignment: .bottom) {
@@ -81,28 +87,54 @@ struct StressMonitorApp: App {
     }
 
     private var tabs: some View {
-        TabView(selection: $tab) {
-            TodayView(openStress: { tab = "stress" })
-                .tabItem { Label(tr("Today"), systemImage: "gauge.with.dots.needle.67percent") }
-                .tag("today")
-            HomeView()
-                .tabItem { Label(tr("Stress"), systemImage: "waveform.path.ecg") }
-                .tag("stress")
-            TrendsView()
-                .tabItem { Label(tr("Trends"), systemImage: "chart.bar.xaxis") }
-                .tag("trends")
-            HeartView()
-                .tabItem { Label(tr("Heart"), systemImage: "heart.text.square") }
-                .tag("heart")
-            SettingsView()
-                .tabItem { Label(tr("Settings"), systemImage: "gearshape") }
-                .tag("settings")
+        NavigationStack(path: $router.path) {
+            Group {
+                switch router.tab {
+                case .today: TodayView()
+                case .trends: TrendsView()
+                case .body: BodyView()
+                }
+            }
+            .navigationDestination(for: Screen.self) { screen in
+                switch screen {
+                case .why: WhyView()
+                case .day: DayView()
+                case .feel: FeelView()
+                case .feelings: FeelingsView()
+                case .breathe: BreathingView()
+                case .measure: MeasureView()
+                case .week: WeekView()
+                case .month: MonthView()
+                case .impact: ImpactView()
+                case .recovery: RecoveryView()
+                case .sleep: SleepView()
+                case .activity: ActivityView()
+                case .heart: HeartView()
+                case .bodyAge: BodyAgeView()
+                case .journal: JournalView()
+                }
+            }
         }
-        .task {
-            // Load the stress score at launch whichever tab is open: this is
-            // also what sends the 30-day baseline to the Watch.
-            guard !DemoLaunch.isEnabled, !DemoLaunch.seedsHealth else { return }
-            await model.load()
-        }
+        .sheet(isPresented: $router.showsSettings) { SettingsView() }
+        .task { await loadAtLaunch() }
     }
+
+    /// Loads the stress score at launch whichever tab is open: this is also
+    /// what sends the 30-day baseline to the Watch.
+    private func loadAtLaunch() async {
+        #if DEBUG
+        if DemoLaunch.isEnabled { return loadDemo() }
+        #endif
+        guard !DemoLaunch.seedsHealth else { return }
+        await model.load()
+    }
+
+    #if DEBUG
+    private func loadDemo() {
+        model.loadDemo()
+        today.loadDemo()
+        trends.loadDemo()
+        heart.loadDemo(baseline: model.baseline)
+    }
+    #endif
 }

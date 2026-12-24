@@ -1,6 +1,14 @@
 import SwiftUI
 
 struct SettingsView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
+    #if DEBUG
+    @Environment(StressViewModel.self) private var stress
+    @Environment(HeartViewModel.self) private var heart
+    @Environment(TodayViewModel.self) private var today
+    @Environment(TrendsViewModel.self) private var trends
+    #endif
     @AppStorage(AppLanguage.storageKey) private var language = AppLanguage.system.rawValue
     @AppStorage(DiagnosticsRecorder.unlockedKey) private var diagnosticsUnlocked = false
     @State private var versionTaps = 0
@@ -10,6 +18,15 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    VStack(spacing: 8) {
+                        Buddy(mood: .calm, isLively: true).frame(width: 110, height: 110)
+                        Headline(title: tr("Settings"), theme: .plain)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .listRowBackground(Color.clear)
+
                 Section {
                     Picker(tr("Language"), selection: Binding(
                         get: { AppLanguage(rawValue: language) ?? .system },
@@ -51,6 +68,18 @@ struct SettingsView: View {
                         }
                 }
 
+                #if DEBUG
+                if !DemoLaunch.isEnabled {
+                    Button(tr("Demo data")) {
+                        stress.loadDemo()
+                        today.loadDemo()
+                        trends.loadDemo()
+                        heart.loadDemo(baseline: stress.baseline)
+                        dismiss()
+                    }
+                }
+                #endif
+
                 if diagnosticsUnlocked || DemoLaunch.opensDiagnostics {
                     Section {
                         NavigationLink(tr("Developer diagnostics")) { DiagnosticsView() }
@@ -59,7 +88,15 @@ struct SettingsView: View {
                     }
                 }
             }
+            .toolbar {
+                if isPresented {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(tr("Done")) { dismiss() }.fontWeight(.bold)
+                    }
+                }
+            }
             .navigationTitle(tr("Settings"))
+            .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(isPresented: $showsDiagnostics) { DiagnosticsView() }
         }
     }
