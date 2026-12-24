@@ -69,8 +69,8 @@ jobs:
           xcrun simctl install "$PHONE" build/Build/Products/Debug-iphonesimulator/StressMonitor.app
           shoot() {
             name=$1; shift
-            xcrun simctl terminate "$PHONE" io.github.bohanren2004.stressmonitor || true
-            xcrun simctl launch "$PHONE" io.github.bohanren2004.stressmonitor -demo YES "$@"
+            xcrun simctl terminate "$PHONE" com.bohanren2004.stressmonitor || true
+            xcrun simctl launch "$PHONE" com.bohanren2004.stressmonitor -demo YES "$@"
             sleep 6
             xcrun simctl io "$PHONE" screenshot "shots/iphone-$name.png"
           }
@@ -158,8 +158,8 @@ jobs:
           xcrun simctl install "$WATCH" build/Build/Products/Debug-watchsimulator/StressMonitorWatch.app
           shoot_watch() {
             name=$1; shift
-            xcrun simctl terminate "$WATCH" io.github.bohanren2004.stressmonitor.watchkitapp || true
-            xcrun simctl launch "$WATCH" io.github.bohanren2004.stressmonitor.watchkitapp -demo YES "$@"
+            xcrun simctl terminate "$WATCH" com.bohanren2004.stressmonitor.watchkitapp || true
+            xcrun simctl launch "$WATCH" com.bohanren2004.stressmonitor.watchkitapp -demo YES "$@"
             sleep 8
             xcrun simctl io "$WATCH" screenshot "shots/watch-$name.png"
           }

@@ -14,6 +14,10 @@
 # Signing is automatic with a certificate that Apple keeps, so no certificate
 # or password is ever stored here.
 #
+# An API key cannot create the App Group: xcodebuild then only says
+# "Authentication failed". The group and the Watch and widget IDs have to exist
+# already at developer.apple.com > Identifiers.
+#
 # This repository is public and so are its logs: xcodebuild runs through
 # quiet_xcodebuild.sh, and no signed file is saved as an artifact.
 name: TestFlight
@@ -104,9 +108,7 @@ jobs:
         run: |
           umask 077
           mkdir -p "$RUNNER_TEMP/keys"
-          # Pasting into the browser form turns line ends into CRLF, which
-          # openssl accepts but xcodebuild reports as "Authentication failed".
-          printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' | sed '/^$/d' > "$RUNNER_TEMP/keys/key.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/key.p8"
           for destination in export upload; do
             cat > "$RUNNER_TEMP/keys/$destination.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>

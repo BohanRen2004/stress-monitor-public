@@ -2,7 +2,7 @@
 #   brew install xcodegen && xcodegen generate
 name: StressMonitor
 options:
-  bundleIdPrefix: io.github.bohanren2004
+  bundleIdPrefix: com.bohanren2004
   developmentLanguage: en
   deploymentTarget:
     iOS: "17.0"
@@ -22,8 +22,8 @@ settings:
     DEVELOPMENT_TEAM: ""
     # The one place the app's identity is set. Every bundle ID, the App Group
     # and the Watch's companion ID derive from these two.
-    APP_BUNDLE_ID: io.github.bohanren2004.stressmonitor
-    APP_GROUP_ID: group.io.github.bohanren2004.stressmonitor
+    APP_BUNDLE_ID: com.bohanren2004.stressmonitor
+    APP_GROUP_ID: group.com.bohanren2004.stressmonitor
 
 targets:
   # iPhone app. Builds the 30-day baseline and sends it to the Watch.

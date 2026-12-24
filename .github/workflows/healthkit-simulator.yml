@@ -22,7 +22,7 @@ permissions:
   contents: write
 
 env:
-  APP_ID: io.github.bohanren2004.stressmonitor
+  APP_ID: com.bohanren2004.stressmonitor
 
 # A newer push to the same pull request cancels the older run, which nobody
 # needs any more. Runs on main and manual runs are never cancelled.

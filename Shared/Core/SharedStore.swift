@@ -5,7 +5,7 @@ enum AppGroup {
     /// Set once in project.yml (APP_GROUP_ID) and read from Info.plist, so it
     /// always matches the Watch app and widget entitlements.
     static let id = Bundle.main.object(forInfoDictionaryKey: "AppGroupID") as? String
-        ?? "group.io.github.bohanren2004.stressmonitor"
+        ?? "group.com.bohanren2004.stressmonitor"
 }
 
 enum SyncKey {
