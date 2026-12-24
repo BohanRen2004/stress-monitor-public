@@ -93,7 +93,7 @@ struct TodayView: View {
             } else if score.level == .low {
                 MainButton(title: tr("Note how I feel"), theme: theme) { router.open(.feel) }
             } else {
-                MainButton(title: tr("Breathe with me for 1 minute"), theme: theme) { router.open(.breathe) }
+                MainButton(title: tr("Breathe for 1 minute"), theme: theme) { router.open(.breathe) }
             }
 
             Button { router.open(.day) } label: { DayStrip(now: now, latest: score, isFresh: isFresh, theme: theme) }
@@ -102,7 +102,7 @@ struct TodayView: View {
                 .padding(.top, 18)
 
             if isFresh, score.level == .low {
-                TextLink(title: tr("Breathe with me for 1 minute"), theme: theme) { router.open(.breathe) }.padding(.top, 6)
+                TextLink(title: tr("Breathe for 1 minute"), theme: theme) { router.open(.breathe) }.padding(.top, 6)
             } else {
                 TextLink(title: tr("Note how I feel"), theme: theme) { router.open(.feel) }.padding(.top, 6)
             }

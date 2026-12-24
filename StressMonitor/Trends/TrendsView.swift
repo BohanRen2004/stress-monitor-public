@@ -301,7 +301,7 @@ struct MonthView: View {
                 VStack(spacing: 0) {
                     HStack(spacing: 0) {
                         SmallBuddy(mood: .calm, title: tr("%@ days", "\(patterns.calmDays)"), word: tr("Relaxed"), theme: theme)
-                        SmallBuddy(mood: .tense, title: tr("%@ days", "\(patterns.tenseDays)"), word: tr("Stressful"), theme: theme)
+                        SmallBuddy(mood: .uneasy, title: tr("%@ days", "\(patterns.tenseDays)"), word: tr("Less relaxed"), theme: theme)
                     }
                     .frame(maxWidth: 260)
                     .padding(.bottom, 12)
@@ -328,7 +328,7 @@ struct MonthView: View {
     private func headline(_ patterns: StressPatterns) -> String {
         patterns.calmDays >= patterns.tenseDays
             ? tr("%@ days were relaxed", "\(patterns.calmDays)")
-            : tr("%@ days were stressful", "\(patterns.tenseDays)")
+            : tr("%@ days were less relaxed", "\(patterns.tenseDays)")
     }
 
     private func comparison(_ patterns: StressPatterns) -> String? {
@@ -371,8 +371,11 @@ private struct DailyLine: View {
                     AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { _ in AxisValueLabel() }
                 }
                 .chartXAxis {
-                    AxisMarks(values: .stride(by: .day, count: 7)) { _ in
-                        AxisValueLabel(format: .dateTime.month(.defaultDigits).day().locale(L10n.locale))
+                    // The last week has no room for its label.
+                    AxisMarks(values: .stride(by: .day, count: 7)) { mark in
+                        if mark.index < mark.count - 1 {
+                            AxisValueLabel(format: .dateTime.month(.defaultDigits).day().locale(L10n.locale))
+                        }
                     }
                 }
                 .frame(height: 110)

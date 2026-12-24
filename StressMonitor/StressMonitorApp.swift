@@ -115,7 +115,9 @@ struct StressMonitorApp: App {
                 }
             }
         }
-        .sheet(isPresented: $router.showsSettings) { SettingsView() }
+        // The Sleep page is dark in light mode too; the back button follows it.
+        .tint(router.path.last == .sleep ? Theme.night.ink : Theme.plain.ink)
+        .sheet(isPresented: $router.showsSettings) { SettingsView().tint(Theme.plain.ink) }
         .task { await loadAtLaunch() }
     }
 

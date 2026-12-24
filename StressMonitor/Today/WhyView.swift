@@ -36,7 +36,8 @@ struct WhyView: View {
                         Finding(title: fact.title, detail: fact.detail, theme: theme)
                     }
                     SmallPrint(text: tr("Coffee, exercise or a short night can do the same. This is an estimate, not a medical check."), theme: theme)
-                        .padding(.vertical, 12)
+                        .padding(.top, 12)
+                        .padding(.bottom, 24)
                     MainButton(title: tr("Got it"), theme: theme) { router.back() }
                     TextLink(title: tr("See the whole day"), theme: theme) { router.open(.day) }.padding(.top, 6)
                 }

@@ -52,6 +52,8 @@ struct WatchHomeView: View {
                 case .mood: MoodPicker()
                 }
             }
+            // Without it the page underneath shines through in colour.
+            .presentationBackground(.black)
         }
         .sheet(isPresented: $router.showsDiagnostics) {
             NavigationStack { WatchDiagnosticsView() }

@@ -115,6 +115,7 @@ struct DetailPage<Content: View>: View {
         ScrollView {
             content
                 .padding(.horizontal, 24)
+                .padding(.top, 12)
                 .padding(.bottom, 32)
                 .frame(maxWidth: .infinity)
         }
@@ -128,8 +129,9 @@ extension View {
         self
             .background(theme.background.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
+            // Shows only once content scrolls under the bar, so a page at
+            // rest has no line across it.
             .toolbarBackground(theme.background, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(theme.isAlwaysDark ? .dark : nil, for: .navigationBar)
     }
 }

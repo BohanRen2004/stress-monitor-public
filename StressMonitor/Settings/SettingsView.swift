@@ -19,11 +19,9 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    VStack(spacing: 8) {
-                        Buddy(mood: .calm, isLively: true).frame(width: 110, height: 110)
-                        Headline(title: tr("Settings"), theme: .plain)
-                    }
-                    .frame(maxWidth: .infinity)
+                    Buddy(mood: .calm, isLively: true)
+                        .frame(width: 110, height: 110)
+                        .frame(maxWidth: .infinity)
                 }
                 .listRowBackground(Color.clear)
 

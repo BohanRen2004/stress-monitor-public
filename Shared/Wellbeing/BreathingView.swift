@@ -73,16 +73,15 @@ struct BreathingView: View {
     #else
     private var page: some View {
         VStack(spacing: 4) {
-            character.frame(maxWidth: 130, maxHeight: 130)
+            // The character is the button: the small screen has no room for both.
+            Button(action: toggle) { character.frame(maxWidth: 130, maxHeight: 130) }
+                .buttonStyle(.plain)
+                .accessibilityLabel(action)
             Text(title)
                 .font(.system(size: 24, weight: .heavy))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             subtitle.font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            Button(action, action: toggle)
-                .font(.footnote.weight(.bold))
-                .buttonStyle(.bordered)
-                .controlSize(.small)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -105,7 +104,11 @@ struct BreathingView: View {
     private var subtitle: some View {
         switch stage {
         case .ready:
+            #if os(watchOS)
+            Text(tr("Tap me to start"))
+            #else
             Text(tr("In when I grow, out when I shrink"))
+            #endif
         case .running(let minutes):
             TimelineView(.periodic(from: started, by: 1)) { context in
                 let left = Double(minutes) * 60 - context.date.timeIntervalSince(started)

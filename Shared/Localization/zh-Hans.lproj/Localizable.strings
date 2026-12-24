@@ -229,7 +229,7 @@
 "Wrist temperature" = "手腕温度";
 
 /* V0.12: beginner pass (introduction, missing data, stress first, old readings, dials in words). */
-"Your data stays with you" = "数据只留在你的设备上";
+"Your data stays with you" = "数据只留在你这里";
 "Continue" = "继续";
 "Next" = "下一步";
 "Open the Health app" = "打开“健康” App";
@@ -246,7 +246,7 @@
 "%@ beats a minute" = "每分钟 %@ 下";
 "%@ beats a minute, usually %@" = "每分钟 %1$@ 下，你平时是 %2$@ 下";
 "%@ days were relaxed" = "有 %@ 天很轻松";
-"%@ days were stressful" = "有 %@ 天压力不小";
+"%@ days were less relaxed" = "有 %@ 天没那么轻松";
 "%@ fewer relaxed days than the 30 days before" = "轻松的日子比再之前 30 天少 %@ 天";
 "%@ in the afternoon" = "下午 %@ 点";
 "%@ in the evening" = "晚上 %@ 点";
@@ -291,7 +291,7 @@
 "Blood pressure" = "血压";
 "Body" = "身体";
 "Breathe with me" = "和我一起呼吸";
-"Breathe with me for 1 minute" = "跟着呼吸 1 分钟";
+"Breathe for 1 minute" = "跟着呼吸 1 分钟";
 "Breathing with me" = "一起呼吸";
 "Breaths a minute" = "每分钟呼吸几次";
 "Coffee, exercise or a short night can do the same. This is an estimate, not a medical check." = "喝咖啡、刚运动完、没睡好也会这样。这是估算，不是看病。";
@@ -426,7 +426,8 @@
 "So-so" = "还好";
 "Still learning your nights" = "还在了解你的睡眠";
 "Stress was low on %@ of %@ days" = "%2$@ 天里有 %1$@ 天压力低";
-"Stressful" = "压力不小";
+"Less relaxed" = "没那么轻松";
+"Tap me to start" = "点我开始";
 "Swipe sideways to see the whole recording. One gap between lines is 1 second." = "左右滑动看完整记录，两条竖线之间是 1 秒。";
 "Take it easy today." = "今天多休息。";
 "Tap Apps, then %@" = "点“App”，选“%@”";
