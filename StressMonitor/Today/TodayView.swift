@@ -14,7 +14,7 @@ struct TodayView: View {
                 ScrollView {
                     VStack(spacing: 14) {
                         content
-                        Text(tr("Recovery, strain, sleep and body age are estimates from Apple Watch data, inspired by WHOOP-style metrics but calculated with StressMonitor's own formulas. They are not medical measurements."))
+                        Text(tr("Recovery, strain, sleep and body age are estimates from Apple Watch data, inspired by WHOOP-style metrics but calculated with Phewy's own formulas. They are not medical measurements."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)

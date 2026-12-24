@@ -48,7 +48,7 @@ struct ECGDetailView: View {
                     LabeledContent(tr("Stress at the time"), value: tr("No HRV reading within 2 hours"))
                 }
             } footer: {
-                Text(tr("The result is the classification from Apple's ECG app; StressMonitor does not analyze heart rhythm. If you have symptoms or feel unwell, contact a doctor."))
+                Text(tr("The result is the classification from Apple's ECG app; Phewy does not analyze heart rhythm. If you have symptoms or feel unwell, contact a doctor."))
             }
         }
         .navigationTitle(tr("ECG"))

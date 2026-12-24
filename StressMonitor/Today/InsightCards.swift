@@ -48,7 +48,7 @@ struct JournalCard: View {
                 }
             }
 
-            Text(tr("Tap what applied before this sleep. After a few weeks, StressMonitor shows how each one moved the recovery that followed."))
+            Text(tr("Tap what applied before this sleep. After a few weeks, Phewy shows how each one moved the recovery that followed."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

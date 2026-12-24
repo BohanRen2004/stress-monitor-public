@@ -18,7 +18,7 @@ struct StressDetailView: View {
                         TrendChart(scores: analysis.todayScores, sleep: analysis.todaySleep)
                         Text(model.usesPhoneBaseline
                              ? tr("Compared with your 30-day baseline from iPhone.")
-                             : tr("Compared with the history on this Watch. Open StressMonitor on iPhone for a fuller baseline."))
+                             : tr("Compared with the history on this Watch. Open Phewy on iPhone for a fuller baseline."))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)

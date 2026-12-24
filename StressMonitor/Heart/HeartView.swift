@@ -106,7 +106,7 @@ private struct BetaNotice: View {
             IconBadge(systemImage: "flask.fill", tint: Palette.fair, size: 36)
             VStack(alignment: .leading, spacing: 6) {
                 Pill(text: tr("Beta"), tint: Palette.fair)
-                Text(tr("Experimental. Shows ECG recordings from Apple's ECG app and blood pressure from a cuff synced to Apple Health. StressMonitor does not diagnose any heart condition."))
+                Text(tr("Experimental. Shows ECG recordings from Apple's ECG app and blood pressure from a cuff synced to Apple Health. Phewy does not diagnose any heart condition."))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

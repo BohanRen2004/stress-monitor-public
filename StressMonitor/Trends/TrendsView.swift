@@ -65,7 +65,7 @@ struct TrendsView: View {
         case .collecting(let days, let needed):
             MessageCard(
                 title: tr("Learning your baseline"),
-                message: tr("Wear your Apple Watch as usual. StressMonitor needs HRV readings from at least %@ days to learn what is normal for you. Days so far: %@.", "\(needed)", "\(days)")
+                message: tr("Wear your Apple Watch as usual. Phewy needs HRV readings from at least %@ days to learn what is normal for you. Days so far: %@.", "\(needed)", "\(days)")
             )
         case .empty:
             MessageCard(title: tr("No readings in the last 30 days"),

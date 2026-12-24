@@ -66,7 +66,7 @@ struct HomeView: View {
         case .collecting(let days, let needed):
             MessageCard(
                 title: tr("Learning your baseline"),
-                message: tr("Wear your Apple Watch as usual. StressMonitor needs HRV readings from at least %@ days to learn what is normal for you. Days so far: %@.", "\(needed)", "\(days)")
+                message: tr("Wear your Apple Watch as usual. Phewy needs HRV readings from at least %@ days to learn what is normal for you. Days so far: %@.", "\(needed)", "\(days)")
             )
 
         case .noReadingToday:
@@ -79,7 +79,7 @@ struct HomeView: View {
             } else {
                 MessageCard(
                     title: tr("No HRV reading yet today"),
-                    message: tr("Apple Watch measures HRV only while you are still, so it can take a while after you have been moving. If this stays empty, check that StressMonitor can read Heart Rate Variability in Settings > Health > Data Access & Devices.")
+                    message: tr("Apple Watch measures HRV only while you are still, so it can take a while after you have been moving. If this stays empty, check that Phewy can read Heart Rate Variability in Settings > Health > Data Access & Devices.")
                 )
             }
             if let baseline = model.baseline {
@@ -126,7 +126,7 @@ struct MessageCard: View {
 
 struct DisclaimerView: View {
     var body: some View {
-        Text(tr("StressMonitor estimates physiological stress by comparing your heart rate variability and heart rate with your own recent baseline. Sleep, illness, caffeine, alcohol and exercise also move these numbers. It is not a medical device and does not diagnose any condition."))
+        Text(tr("Phewy estimates physiological stress by comparing your heart rate variability and heart rate with your own recent baseline. Sleep, illness, caffeine, alcohol and exercise also move these numbers. It is not a medical device and does not diagnose any condition."))
             .font(.caption)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
