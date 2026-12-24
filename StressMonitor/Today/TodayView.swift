@@ -205,7 +205,7 @@ struct NoDataContent: View {
     private var appName: String {
         Bundle.main.localizedInfoDictionary?["CFBundleDisplayName"] as? String
             ?? Bundle.main.infoDictionary?["CFBundleDisplayName"] as? String
-            ?? "StressMonitor"
+            ?? "Phewy"
     }
 
     var body: some View {

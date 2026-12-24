@@ -48,7 +48,7 @@ struct SettingsView: View {
                 NotificationSettingsSection()
 
                 Section {
-                    Text(tr("All health data is read and processed on your devices. StressMonitor has no account and no server."))
+                    Text(tr("All health data is read and processed on your devices. Phewy has no account and no server."))
                     Text(tr("Scores are estimates for your own tracking, not medical measurements, and are not meant to diagnose or treat any condition."))
                 } header: {
                     Text(tr("About"))

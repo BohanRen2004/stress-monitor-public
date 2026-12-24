@@ -9,7 +9,7 @@
 "%@ years younger" = "比实际小 %@ 岁";
 "%@h %@m" = "%1$@ 小时 %2$@ 分";
 "About" = "关于";
-"All health data is read and processed on your devices. StressMonitor has no account and no server." = "所有健康数据都在你的设备上读取和计算。StressMonitor 没有账号，也没有服务器。";
+"All health data is read and processed on your devices. Phewy has no account and no server." = "所有健康数据都在你的设备上读取和计算。松松没有账号，也没有服务器。";
 "Atrial fibrillation" = "心房颤动";
 "Average heart rate" = "平均心率";
 "Awake" = "醒着";
@@ -70,7 +70,7 @@
 "Background delivery %@" = "后台推送 %@";
 "Callback → processed" = "回调 → 处理完成";
 "Callbacks" = "回调次数";
-"Check read access in Settings > Health > Data Access & Devices > StressMonitor. A type with access but no samples above means the Watch did not write any." = "请在 设置 > 健康 > 数据访问与设备 > StressMonitor 中检查读取权限。已允许读取但上面没有样本，说明手表没有写入这类数据。";
+"Check read access in Settings > Health > Data Access & Devices > Phewy. A type with access but no samples above means the Watch did not write any." = "请在 设置 > 健康 > 数据访问与设备 > 松松 中检查读取权限。已允许读取但上面没有样本，说明手表没有写入这类数据。";
 "Clear log" = "清空日志";
 "Could not write the log." = "无法写入日志。";
 "Developer diagnostics" = "开发者诊断";
@@ -174,9 +174,9 @@
 "Before last sleep" = "上次睡觉前";
 "A tap on the wrist when a new reading is high. At most every 2 hours." = "新读数偏高时轻触手腕提醒，最多每 2 小时一次。";
 "High-stress alerts" = "高压力提醒";
-"Notifications are off for StressMonitor. Turn them on in the Watch app on iPhone." = "StressMonitor 的通知已关闭。请在 iPhone 上的 Watch App 里打开。";
+"Notifications are off for Phewy. Turn them on in the Watch app on iPhone." = "松松的通知已关闭。请在 iPhone 上的 Watch App 里打开。";
 "Stress is high (%@)" = "压力偏高（%@）";
-"There is no stress reading from today yet. Open StressMonitor to update it." = "今天还没有压力读数。打开 StressMonitor 更新一下。";
+"There is no stress reading from today yet. Open Phewy to update it." = "今天还没有压力读数。打开松松更新一下。";
 "Your estimated stress is %@, %@, from the HRV reading at %@. Your HRV was %@ ms against a usual %@ ms." = "你的估算压力是 %1$@（%2$@），来自 %3$@ 的 HRV 读数。HRV 为 %4$@ ms，平时是 %5$@ ms。";
 "Your latest reading is high compared with your usual level. A minute of slow breathing may help you settle." = "最新读数比你平时偏高。花一分钟慢呼吸，也许能帮你平静下来。";
 
@@ -187,7 +187,7 @@
 "Sleep summary after waking" = "睡醒后的睡眠小结";
 "Big changes in stress" = "压力明显变化";
 "Daily review before bed" = "睡前的每日回顾";
-"Notifications are turned off for StressMonitor. Allow them in the iOS Settings app." = "StressMonitor 的通知已被关闭。请在 iOS 的“设置”App 里允许通知。";
+"Notifications are turned off for Phewy. Allow them in the iOS Settings app." = "松松的通知已被关闭。请在 iOS 的“设置”App 里允许通知。";
 "Your iPhone checks for new Apple Watch readings in the background, so notifications can arrive late. Nothing about readings is sent while you are usually asleep, and at most one reading per hour." = "iPhone 在后台检查 Apple Watch 的新读数，所以通知可能会晚到。在你平时睡觉的时段不会发读数相关的通知，读数通知每小时最多一条。";
 "HRV %@ ms · %@ · %@" = "HRV %1$@ms · %2$@ · %3$@";
 "Your HRV is above your usual level and stress looks low. Hope you feel as relaxed as it suggests, enjoy the moment!" = "你的 HRV 表现很不错，压力状态相对轻松。希望你也正好感到轻松，好好享受现在吧！";

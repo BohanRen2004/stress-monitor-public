@@ -29,7 +29,7 @@ struct NotificationSettingsSection: View {
             Text(tr("Notifications"))
         } footer: {
             if notifier.isBlocked {
-                Text(tr("Notifications are turned off for StressMonitor. Allow them in the iOS Settings app."))
+                Text(tr("Notifications are turned off for Phewy. Allow them in the iOS Settings app."))
             } else {
                 Text(tr("Your iPhone checks for new Apple Watch readings in the background, so notifications can arrive late. Nothing about readings is sent while you are usually asleep, and at most one reading per hour."))
             }

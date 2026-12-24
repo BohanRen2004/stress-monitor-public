@@ -102,7 +102,7 @@ private struct AlertsToggle: View {
             }
             .tint(Palette.fixed(0xF4683F))
             Text(alerts.isBlocked
-                 ? tr("Notifications are off for StressMonitor. Turn them on in the Watch app on iPhone.")
+                 ? tr("Notifications are off for Phewy. Turn them on in the Watch app on iPhone.")
                  : tr("A tap on the wrist when a new reading is high. At most every 2 hours."))
                 .font(.caption2)
                 .foregroundStyle(alerts.isBlocked ? Palette.fair : Color.secondary)

@@ -49,7 +49,7 @@ targets:
     info:
       path: StressMonitor/Info.plist
       properties:
-        CFBundleDisplayName: StressMonitor
+        CFBundleDisplayName: Phewy
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         AppGroupID: $(APP_GROUP_ID)
@@ -58,8 +58,8 @@ targets:
         UILaunchScreen: {}
         UIRequiredDeviceCapabilities: [healthkit]
         # The app never writes to Health; App Store validation still expects the string.
-        NSHealthUpdateUsageDescription: "StressMonitor does not write any data to Health."
-        NSHealthShareUsageDescription: "StressMonitor reads your heart rate variability, heart rate, resting heart rate and workouts to estimate physiological stress compared with your own baseline. It also reads sleep, all-day heart rate, respiratory rate, steps, exercise minutes, cardio fitness, age and sex for recovery, strain, sleep and body age, and shows your ECG recordings and blood pressure readings. Your data stays on your devices."
+        NSHealthUpdateUsageDescription: "Phewy does not write any data to Health."
+        NSHealthShareUsageDescription: "Phewy reads your heart rate variability, heart rate, resting heart rate and workouts to estimate physiological stress compared with your own baseline. It also reads sleep, all-day heart rate, respiratory rate, steps, exercise minutes, cardio fitness, age and sex for recovery, strain, sleep and body age, and shows your ECG recordings and blood pressure readings. Your data stays on your devices."
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
@@ -103,14 +103,14 @@ targets:
     info:
       path: StressMonitorWatch/Info.plist
       properties:
-        CFBundleDisplayName: Stress
+        CFBundleDisplayName: Phewy
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         WKApplication: true
         WKCompanionAppBundleIdentifier: $(APP_BUNDLE_ID)
         AppGroupID: $(APP_GROUP_ID)
-        NSHealthShareUsageDescription: "StressMonitor reads your heart rate variability, heart rate, resting heart rate, workouts and sleep to estimate physiological stress compared with your own baseline, and your steps and time in daylight for today's overview. Your data stays on your devices."
-        NSHealthUpdateUsageDescription: "StressMonitor does not write any data to Health."
+        NSHealthShareUsageDescription: "Phewy reads your heart rate variability, heart rate, resting heart rate, workouts and sleep to estimate physiological stress compared with your own baseline, and your steps and time in daylight for today's overview. Your data stays on your devices."
+        NSHealthUpdateUsageDescription: "Phewy does not write any data to Health."
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).watchkitapp
@@ -136,7 +136,7 @@ targets:
     info:
       path: StressMonitorWatchWidgets/Info.plist
       properties:
-        CFBundleDisplayName: Stress
+        CFBundleDisplayName: Phewy
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         AppGroupID: $(APP_GROUP_ID)
