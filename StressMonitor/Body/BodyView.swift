@@ -2,15 +2,20 @@ import Charts
 import StressCore
 import SwiftUI
 
-/// How your body is doing: recovery as a blue character, then sleep,
+/// How your body is doing: recovery as a blue character, then HRV, sleep,
 /// activity, heart and body age, each with its answer already in the row.
 struct BodyView: View {
     @Environment(TodayViewModel.self) private var model
+    @Environment(StressViewModel.self) private var stress
     @Environment(AppRouter.self) private var router
 
     var body: some View {
         RootPage(theme: model.report?.today?.recovery == nil || model.phase != .loaded ? .unsure : .rested,
-                 refresh: { await model.load() }) { size in
+                 refresh: {
+                     await model.load()
+                     // The HRV row comes from the stress reading.
+                     await stress.load()
+                 }) { size in
             content(size: size)
         }
         .task {
@@ -67,6 +72,8 @@ struct BodyView: View {
                         tint: Palette.fixed(0x3F74E3), theme: theme)
                     .padding(.bottom, 4)
             }
+            HRVRow(theme: theme)
+            RowLine(theme: theme)
             LinkRow(title: tr("Sleep"), value: today.sleepPerformance.map(sleepAnswer) ?? tr("Not measured"), theme: theme) { router.open(.sleep) }
             RowLine(theme: theme)
             LinkRow(title: tr("Activity"), value: activityAnswer(today.strain.value, target: report.readiness?.targetStrain), theme: theme) { router.open(.activity) }
