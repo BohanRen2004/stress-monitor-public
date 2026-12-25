@@ -30,12 +30,19 @@ on:
         type: choice
         options: [package, sign, upload]
         default: package
+      # xcode-27 machines can be scarce. Apple takes builds from macos-26
+      # (iOS 26 SDK) until April 2027.
+      runner:
+        description: "Which Mac to build on"
+        type: choice
+        options: [xcode-27, macos-26]
+        default: xcode-27
 
 permissions:
   contents: read
 
 concurrency:
-  group: testflight
+  group: testflight-${{ inputs.runner }}
 
 jobs:
   # Macs are often queued for a long time, so a wrong secret is caught here first.
@@ -58,7 +65,7 @@ jobs:
   testflight:
     needs: key
     if: ${{ !cancelled() && needs.key.result != 'failure' }}
-    runs-on: xcode-27
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 60
     env:
       # Must go up with every upload of the same version.
