@@ -1,830 +1,300 @@
-import Charts
 import StressCore
 import SwiftUI
 
+/// The first screen: how you are right now, in a face, a few words and one
+/// thing to do about it.
 struct TodayView: View {
-    @Environment(TodayViewModel.self) private var model
+    @Environment(StressViewModel.self) private var model
+    @Environment(AppRouter.self) private var router
 
     var body: some View {
-        NavigationStack {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(spacing: 14) {
-                        content
-                        Text(tr("Recovery, strain, sleep and body age are estimates from Apple Watch data, inspired by WHOOP-style metrics but calculated with StressMonitor's own formulas. They are not medical measurements."))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 4)
-                    }
-                    .padding(.horizontal)
-                    .padding(.bottom)
-                }
-                .screenBackground()
-                .navigationTitle(tr("Today"))
-                .refreshable { await model.load() }
-                .task {
-                    #if DEBUG
-                    if DemoLaunch.isEnabled {
-                        model.loadDemo()
-                        if let target = DemoLaunch.scrollTarget {
-                            try? await Task.sleep(for: .milliseconds(500))
-                            proxy.scrollTo(target, anchor: .top)
-                        }
-                        return
-                    }
-                    #endif
-                    if model.phase == .idle { await model.load() }
-                }
-                #if DEBUG
-                .toolbar {
-                    if !DemoLaunch.isEnabled {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button(tr("Demo data")) { model.loadDemo() }
-                        }
-                    }
-                }
-                #endif
+        // Redraws every minute, so the age stays true while the app is open.
+        TimelineView(.everyMinute) { context in
+            let now = model.demoClock ?? context.date
+            RootPage(theme: theme(now: now), refresh: { await model.load() }) { size in
+                content(size: size, now: now)
             }
         }
+    }
+
+    private func isFresh(_ score: StressScore, now: Date) -> Bool {
+        ReadingFreshness(readingDate: score.date, now: now) == .fresh
+    }
+
+    private func theme(now: Date) -> Theme {
+        guard model.phase == .ready, let score = model.current, isFresh(score, now: now) else { return .unsure }
+        return .level(score.level)
     }
 
     @ViewBuilder
-    private var content: some View {
+    private func content(size: CGSize, now: Date) -> some View {
         switch model.phase {
         case .idle, .loading:
-            ProgressView().padding(.top, 80)
-        case .unavailable:
-            MessageCard(title: tr("Health data unavailable"), message: tr("Use an iPhone paired with an Apple Watch."))
+            WaitingContent(title: tr("One moment"), detail: tr("Looking at what your watch measured"), size: size)
+        case .unavailable(let message):
+            WaitingContent(title: tr("I need an iPhone with an Apple Watch"), detail: message, size: size)
         case .failed(let message):
-            MessageCard(title: tr("Could not read Health data"), message: message)
-        case .loaded:
-            if let report = model.report, let today = report.today {
-                ScreenSubtitle(isDemo: model.isDemo)
-                HeroCard(today: today)
-                if let readiness = report.readiness {
-                    ReadinessCard(readiness: readiness, zone: today.recovery?.zone, strainSoFar: today.strain.value, sleepDebt: report.sleepDebt).id("readiness")
-                }
-                RecoveryCard(recovery: today.recovery, respiratoryRate: model.respiratoryRate).id("recovery")
-                SleepCard(today: today, sleepDebt: report.sleepDebt, isFromYesterday: report.todaySleepIsFromYesterday).id("sleep")
-                if !model.sleepVitals.isEmpty {
-                    SleepVitalsCard(readings: model.sleepVitals).id("vitals")
-                }
-                StrainCard(strain: today.strain).id("strain")
-                JournalCard(day: report.journalDay ?? today.day).id("journal")
-                TagImpactCard(days: report.days).id("impact")
-                BodyAgeCard(estimate: model.bodyAge, needsBirthday: model.needsBirthday).id("bodyAge")
-                WeeklyRecapCard(days: report.days).id("week")
-                TrendsCard(days: report.days).id("trends")
-            }
-        }
-    }
-}
-
-/// Today's date under the large title, plus a "Demo data" tag in demo mode.
-struct ScreenSubtitle: View {
-    var isDemo = false
-
-    var body: some View {
-        HStack {
-            Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day().locale(L10n.locale)))
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
-            Spacer()
-            if isDemo {
-                Pill(text: tr("Demo data"), tint: Palette.fair, systemImage: "wand.and.stars")
-            }
-        }
-        .padding(.horizontal, 4)
-        .padding(.top, -6)
-    }
-}
-
-// MARK: - Hero
-
-private struct HeroCard: View {
-    let today: DaySummary
-
-    private var zoneTitle: String {
-        switch today.recovery?.zone {
-        case .green: tr("Recovered")
-        case .yellow: tr("Partly recovered")
-        case .red: tr("Low recovery")
-        case nil: tr("Recovery not available yet")
-        }
-    }
-
-    var body: some View {
-        VStack(spacing: 18) {
-            ScoreDial(
-                fraction: Double(today.recovery?.value ?? 0) / 100,
-                gradient: .recovery,
-                lineWidth: 18,
-                dimmed: today.recovery == nil
-            ) {
-                VStack(spacing: 2) {
-                    Text(today.recovery.map { "\($0.value)" } ?? "--")
-                        .font(.system(size: 64, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                    + Text(today.recovery == nil ? "" : "%")
-                        .font(.system(size: 28, weight: .semibold, design: .rounded))
-                        .foregroundColor(.secondary)
-                    Text(tr("Recovery"))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .frame(width: 220, height: 220)
-            .padding(.top, 4)
-
-            Pill(text: zoneTitle, tint: today.recovery?.zone.color ?? .secondary)
-                .padding(.top, -28)
-
-            HStack(spacing: 12) {
-                MiniStat(
-                    title: tr("Strain"),
-                    value: String(format: "%.1f", today.strain.value),
-                    unit: "/ 21",
-                    fraction: today.strain.value / 21,
-                    tint: Palette.strain,
-                    systemImage: "flame.fill"
-                )
-                MiniStat(
-                    title: tr("Sleep"),
-                    value: today.sleep.map { formatDuration($0.asleep) } ?? "--",
-                    unit: today.sleepPerformance.map { tr("%@%% of need", "\(Int(($0 * 100).rounded()))") } ?? "",
-                    fraction: today.sleepPerformance ?? 0,
-                    tint: Palette.sleep,
-                    systemImage: "moon.zzz.fill"
-                )
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .card()
-    }
-}
-
-private struct MiniStat: View {
-    let title: String
-    let value: String
-    let unit: String
-    let fraction: Double
-    let tint: Color
-    let systemImage: String
-
-    var body: some View {
-        HStack(spacing: 10) {
-            ProgressRing(fraction: fraction, tint: tint, lineWidth: 5) {
-                Image(systemName: systemImage).font(.system(size: 13, weight: .semibold)).foregroundStyle(tint)
-            }
-            .frame(width: 40, height: 40)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                Text(value)
-                    .font(.system(.title3, design: .rounded).weight(.bold))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.55)
-                Text(unit).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.6)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity)
-        .background(Palette.inset, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-    }
-}
-
-// MARK: - Readiness
-
-private struct ReadinessCard: View {
-    let readiness: ReadinessAdvice
-    let zone: RecoveryZone?
-    let strainSoFar: Double
-    let sleepDebt: TimeInterval
-
-    private var title: String {
-        switch readiness.level {
-        case .push: tr("Ready to push")
-        case .moderate: tr("Train moderately")
-        case .rest: tr("Prioritize recovery")
-        }
-    }
-
-    private var symbol: String {
-        switch readiness.level {
-        case .push: "figure.run"
-        case .moderate: "figure.walk"
-        case .rest: "bed.double.fill"
-        }
-    }
-
-    private var tint: Color {
-        switch readiness.level {
-        case .push: Palette.good
-        case .moderate: Palette.fair
-        case .rest: Palette.poor
-        }
-    }
-
-    private var detail: String {
-        switch readiness.level {
-        case .push: tr("Your body has recovered well. A hard session is a good fit today.")
-        case .moderate where zone == .green:
-            tr("Recovery looks good, but you are carrying sleep debt. Keep training steady rather than all-out.")
-        case .moderate: tr("Recovery is middling. Keep training steady rather than all-out.")
-        case .rest: tr("Recovery is low. Favor rest, walking, stretching or an easy session.")
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 14) {
-                IconBadge(systemImage: symbol, tint: tint, size: 44)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(tr("Training readiness")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                    Text(title).font(.title3.weight(.bold))
-                    Text(detail).font(.subheadline).foregroundStyle(.secondary)
-                }
-            }
-            StrainTargetBar(target: readiness.targetStrain, current: strainSoFar)
-            if sleepDebt >= 3600 {
-                Label(tr("Sleep debt this week: %@", formatDuration(sleepDebt)), systemImage: "moon.zzz")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .card()
-    }
-}
-
-/// A 0–21 strain scale with today's target band and the strain so far.
-private struct StrainTargetBar: View {
-    let target: ClosedRange<Double>
-    let current: Double
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(tr("Target strain %@–%@", "\(Int(target.lowerBound))", "\(Int(target.upperBound))"))
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Palette.strain)
-                Spacer()
-                Text(tr("So far %@", String(format: "%.1f", current)))
-                    .font(.footnote.weight(.semibold))
-                    .monospacedDigit()
-            }
-            GeometryReader { proxy in
-                let width = proxy.size.width
-                let x: (Double) -> CGFloat = { value in width * CGFloat(min(max(value / 21, 0), 1)) }
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Palette.track).frame(height: 10)
-                    Capsule()
-                        .fill(Palette.strain.opacity(0.35))
-                        .frame(width: max(10, x(target.upperBound) - x(target.lowerBound)), height: 10)
-                        .offset(x: x(target.lowerBound))
-                    Capsule()
-                        .fill(Palette.strain)
-                        .frame(width: max(10, x(current)), height: 10)
-                    Circle()
-                        .fill(.white)
-                        .frame(width: 18, height: 18)
-                        .shadow(color: .black.opacity(0.25), radius: 2)
-                        .overlay(Circle().strokeBorder(Palette.strain, lineWidth: 3))
-                        .offset(x: min(max(x(current) - 9, 0), width - 18))
-                }
-            }
-            .frame(height: 18)
-            HStack {
-                Text("0")
-                Spacer()
-                Text("21")
-            }
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-        }
-    }
-}
-
-// MARK: - Recovery
-
-private struct RecoveryCard: View {
-    let recovery: RecoveryScore?
-    let respiratoryRate: Double?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            SectionHeader(title: tr("Recovery"), systemImage: "bolt.heart.fill", tint: recovery?.zone.color ?? Palette.good,
-                          trailing: recovery.map { "\($0.value)%" })
-            if let recovery {
-                ContributorRow(systemImage: "waveform.path.ecg", title: tr("Overnight HRV"),
-                               detail: tr("%@ ms", "\(Int(recovery.nightlyHRVMs.rounded()))"), part: recovery.hrvPart)
-                ContributorRow(systemImage: "heart.fill", title: tr("Resting heart rate"),
-                               detail: recovery.restingHRPart == nil ? tr("Not yet today") : tr("vs. your normal"), part: recovery.restingHRPart)
-                ContributorRow(systemImage: "bed.double.fill", title: tr("Sleep"), detail: tr("vs. your need"), part: recovery.sleepPart)
-                if let respiratoryRate {
-                    HStack(spacing: 12) {
-                        IconBadge(systemImage: "lungs.fill", tint: Palette.calm, size: 28)
-                        Text(tr("Respiratory rate")).font(.subheadline.weight(.semibold))
-                        Spacer()
-                        Text(tr("%@ /min", String(format: "%.1f", respiratoryRate)))
-                            .font(.subheadline.weight(.semibold))
-                            .monospacedDigit()
-                    }
-                }
-                Text(tr("Recovery = 55% overnight HRV + 25% resting heart rate + 20% sleep, each compared with your own baseline."))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else {
-                Text(tr("Needs at least 7 days of HRV history and an HRV reading from your last sleep or soon after waking."))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .card()
-    }
-}
-
-/// One input to a score: symbol, name, detail and a 0–100 meter.
-private struct ContributorRow: View {
-    let systemImage: String
-    let title: String
-    let detail: String
-    let part: Double?
-
-    var body: some View {
-        HStack(spacing: 12) {
-            IconBadge(systemImage: systemImage, tint: part.map { RecoveryZone(score: Int($0)).color } ?? .secondary, size: 28)
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(title).font(.subheadline.weight(.semibold))
-                    Spacer()
-                    Text(detail).font(.caption).foregroundStyle(.secondary)
-                }
-                if let part {
-                    Meter(fraction: part / 100, tint: RecoveryZone(score: Int(part)).color, height: 6)
-                } else {
-                    Meter(fraction: 0, height: 6)
-                }
-            }
-        }
-    }
-}
-
-// MARK: - Sleep
-
-private struct SleepCard: View {
-    let today: DaySummary
-    let sleepDebt: TimeInterval
-    /// No sleep has ended today yet, so this is still the one from yesterday.
-    var isFromYesterday = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: tr("Sleep"), systemImage: "moon.zzz.fill", tint: Palette.sleep,
-                          trailing: today.sleepPerformance.map { tr("%@%% of need", "\(Int(($0 * 100).rounded()))") })
-            if let night = today.sleep {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(formatDuration(night.asleep))
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                    Text(tr("of %@ needed", formatDuration(today.sleepNeed))).foregroundStyle(.secondary)
-                }
-                if night.hasStages {
-                    StageBar(night: night)
-                }
-                HStack(spacing: 10) {
-                    SleepFact(systemImage: "bed.double.fill", title: tr("Bedtime"),
-                              value: night.start.formatted(.dateTime.hour().minute().locale(L10n.locale)))
-                    SleepFact(systemImage: "sun.max.fill", title: tr("Wake"),
-                              value: night.end.formatted(.dateTime.hour().minute().locale(L10n.locale)))
-                    SleepFact(systemImage: "checkmark.seal.fill", title: tr("Efficiency"),
-                              value: "\(Int((night.efficiency * 100).rounded()))%")
-                }
-                Label(tr("Sleep debt, last 7 nights: %@", formatDuration(sleepDebt)), systemImage: "hourglass")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                if isFromYesterday {
-                    Label(tr("This is your last sleep, which ended yesterday. Recovery is based on it until your next sleep is recorded."), systemImage: "clock.arrow.circlepath")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            } else {
-                Text(tr("No sleep recorded last night. Wear Apple Watch to bed with Sleep Focus or a sleep schedule turned on."))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .card()
-    }
-}
-
-private struct SleepFact: View {
-    let systemImage: String
-    let title: String
-    let value: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Label(title, systemImage: systemImage)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-            Text(value).font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.inset, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-    }
-}
-
-private struct StageBar: View {
-    let night: SleepNight
-
-    private struct Stage: Identifiable {
-        var id: String { name }
-        let name: String
-        let duration: TimeInterval
-        let color: Color
-    }
-
-    private var stages: [Stage] {
-        [
-            Stage(name: tr("Deep"), duration: night.deep, color: Color(red: 0.36, green: 0.27, blue: 0.85)),
-            Stage(name: tr("Core"), duration: night.core, color: Palette.sleep),
-            Stage(name: tr("REM"), duration: night.rem, color: Palette.calm),
-            Stage(name: tr("Awake"), duration: night.awake, color: Palette.fair),
-        ]
-    }
-
-    var body: some View {
-        let total = max(stages.map(\.duration).reduce(0, +), 1)
-        VStack(alignment: .leading, spacing: 10) {
-            GeometryReader { proxy in
-                HStack(spacing: 3) {
-                    ForEach(stages) { stage in
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .fill(stage.color)
-                            .frame(width: max(0, proxy.size.width * stage.duration / total - 3))
-                    }
-                }
-            }
-            .frame(height: 18)
-            HStack(alignment: .top, spacing: 0) {
-                ForEach(stages) { stage in
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 4) {
-                            Circle().fill(stage.color).frame(width: 7, height: 7)
-                            Text(stage.name).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                        }
-                        Text(formatDuration(stage.duration)).font(.caption.weight(.semibold)).monospacedDigit()
-                        Text("\(Int((stage.duration / total * 100).rounded()))%").font(.caption2).foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
-        }
-    }
-}
-
-// MARK: - Sleep vitals
-
-/// Last sleep's HRV, heart rate, breathing, blood oxygen and wrist
-/// temperature, each against your own earlier nights.
-private struct SleepVitalsCard: View {
-    let readings: [VitalReading]
-
-    private var unusual: Int { readings.filter(\.isUnusual).count }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(
-                title: tr("Sleep vitals"), systemImage: "waveform.path.ecg.rectangle.fill",
-                tint: unusual > 0 ? Palette.fair : Palette.sleep,
-                trailing: unusual > 0 ? tr("%@ outside your usual range", "\(unusual)") : nil
+            WaitingContent(title: tr("I could not read your health data"), detail: message,
+                           button: tr("Try again"), action: { Task { await model.load() } }, size: size)
+        case .noData:
+            NoDataContent(size: size) { await model.load() }
+        case .collecting(let days, let needed):
+            WaitingContent(title: tr("I am getting to know you"),
+                           detail: tr("Day %@ of %@. Keep wearing your watch; your stress shows up here by itself.", "\(days)", "\(needed)"),
+                           size: size)
+        case .noReadingToday:
+            WaitingContent(
+                title: tr("I have not seen you today"),
+                detail: model.todayAsleepReadings > 0
+                    ? tr("So far I only measured you asleep, and that does not count as stress.")
+                    : tr("Your watch measures by itself when you are awake and sit still."),
+                button: tr("How to measure now"), action: { router.open(.measure) },
+                // Someone ill in bed has no reading taken awake yet.
+                link: tr("Tell me how you are"), linkAction: { router.open(.talk) }, size: size
             )
-            ForEach(readings) { reading in
-                VitalRow(reading: reading)
+        case .ready:
+            if let score = model.current {
+                ready(score, isFresh: isFresh(score, now: now), now: now, size: size)
             }
-            Text(tr("Each value is compared with your own last 14 nights. A value outside your usual range is not a diagnosis: a late meal, alcohol, a warm room or the start of a cold can all move it."))
-                .font(.caption)
-                .foregroundStyle(.secondary)
         }
-        .card()
+    }
+
+    private func ready(_ score: StressScore, isFresh: Bool, now: Date, size: CGSize) -> some View {
+        let theme: Theme = isFresh ? .level(score.level) : .unsure
+        let side = min(276, max(160, size.height * 0.38))
+        return VStack(spacing: 0) {
+            Headline(title: isFresh ? score.level.headline : tr("I am not sure how you are now"),
+                     size: isFresh ? 48 : 38, theme: theme)
+            VStack(spacing: 0) {
+                if isFresh { Text(advice(score.level)) }
+                HStack(spacing: 6) {
+                    Text(isFresh
+                         ? tr("Measured %@", timeAgo(score.date, now: now))
+                         : tr("Last measured %@: %@", timeAgo(score.date, now: now), score.level.headline))
+                    Button { router.open(.why) } label: {
+                        Text(tr("Why?")).fontWeight(.bold).underline().foregroundStyle(theme.ink)
+                            .padding(.vertical, 6)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(Press())
+                }
+            }
+            .font(.body)
+            .foregroundStyle(theme.sub)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 6)
+
+            Spacer(minLength: 0)
+            Buddy(mood: isFresh ? BuddyMood(score.level) : .unsure, isLively: true)
+                .frame(width: side, height: side)
+            Spacer(minLength: 4)
+
+            if !isFresh {
+                MainButton(title: tr("How to measure now"), theme: theme) { router.open(.measure) }
+            } else if score.level == .low {
+                MainButton(title: tr("Note how I feel"), theme: theme) { router.open(.feel) }
+            } else {
+                MainButton(title: tr("Breathe for 1 minute"), theme: theme) { router.open(.breathe) }
+            }
+
+            Button { router.open(.day) } label: { DayStrip(now: now, latest: score, isFresh: isFresh, theme: theme) }
+                .buttonStyle(Press())
+                .accessibilityHint(tr("Opens today in detail"))
+                .padding(.top, 18)
+
+            // Side by side, or one under the other with large text.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 32) { links(score, isFresh: isFresh, theme: theme) }
+                VStack(spacing: 0) { links(score, isFresh: isFresh, theme: theme) }
+            }
+            .padding(.top, 6)
+        }
+        .frame(minHeight: size.height)
+    }
+
+    @ViewBuilder
+    private func links(_ score: StressScore, isFresh: Bool, theme: Theme) -> some View {
+        if isFresh, score.level == .low {
+            TextLink(title: tr("Breathe for 1 minute"), theme: theme) { router.open(.breathe) }
+        } else {
+            TextLink(title: tr("Note how I feel"), theme: theme) { router.open(.feel) }
+        }
+        TextLink(title: tr("Tell me how you are"), theme: theme) { router.open(.talk) }
+    }
+
+    private func advice(_ level: StressLevel) -> String {
+        switch level {
+        case .low: tr("You are doing well. Carry on.")
+        case .moderate: tr("Not bad. Get up and walk a little.")
+        case .high: tr("You are a bit wound up. Take a break.")
+        }
     }
 }
 
-private struct VitalRow: View {
-    let reading: VitalReading
+// MARK: - The day in four characters
 
-    var body: some View {
-        HStack(spacing: 12) {
-            IconBadge(systemImage: reading.kind.systemImage, tint: tint, size: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(reading.kind.title).font(.subheadline.weight(.semibold))
-                Text(rangeText).font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 3) {
-                Text(valueText)
-                    .font(.system(.body, design: .rounded).weight(.bold))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .fixedSize()
-                Text(statusText).font(.caption2.weight(.semibold)).foregroundStyle(tint)
-            }
+/// The parts of a day, as people name them.
+enum DayPart: CaseIterable {
+    case night, morning, noon, afternoon, evening
+
+    var hours: Range<Int> {
+        switch self {
+        case .night: 0..<5
+        case .morning: 5..<11
+        case .noon: 11..<14
+        case .afternoon: 14..<18
+        case .evening: 18..<24
         }
     }
 
-    private var tint: Color {
-        switch reading.status {
-        case .usual: Palette.good
-        case .above, .below: Palette.fair
-        case .learning: .secondary
-        }
-    }
-
-    private var statusText: String {
-        switch reading.status {
-        case .usual: tr("Usual")
-        case .above: tr("Above usual")
-        case .below: tr("Below usual")
-        case .learning: tr("Learning")
-        }
-    }
-
-    /// Wrist temperature is shown as a change from your usual, like in the
-    /// Health app, since the absolute value depends on the room.
-    private var valueText: String {
-        if reading.kind == .wristTemperature, let deviation = reading.deviation {
-            return reading.kind.format(deviation, signed: true)
-        }
-        return reading.kind.format(reading.value)
-    }
-
-    private var rangeText: String {
-        guard let low = reading.usualLow, let high = reading.usualHigh, let usual = reading.usual else {
-            return tr("Needs 5 earlier nights")
-        }
-        if reading.kind == .wristTemperature {
-            return tr("Usual: %@ to %@", reading.kind.format(low - usual, signed: true), reading.kind.format(high - usual, signed: true))
-        }
-        return tr("Usual: %@ to %@", reading.kind.format(low), reading.kind.format(high))
-    }
-}
-
-extension VitalKind {
     var title: String {
         switch self {
-        case .hrv: tr("HRV")
-        case .heartRate: tr("Heart rate")
-        case .respiratoryRate: tr("Respiratory rate")
-        case .oxygenSaturation: tr("Blood oxygen")
-        case .wristTemperature: tr("Wrist temperature")
-        }
-    }
-
-    var systemImage: String {
-        switch self {
-        case .hrv: "waveform.path.ecg"
-        case .heartRate: "heart.fill"
-        case .respiratoryRate: "lungs.fill"
-        case .oxygenSaturation: "drop.fill"
-        case .wristTemperature: "thermometer.medium"
-        }
-    }
-
-    func format(_ value: Double, signed: Bool = false) -> String {
-        switch self {
-        case .hrv: tr("%@ ms", "\(Int(value.rounded()))")
-        case .heartRate: tr("%@ bpm", "\(Int(value.rounded()))")
-        case .respiratoryRate: tr("%@ /min", String(format: "%.1f", value))
-        case .oxygenSaturation: String(format: "%.1f%%", value)
-        case .wristTemperature: String(format: signed ? "%+.1f °C" : "%.1f °C", value)
+        case .night: tr("Night")
+        case .morning: tr("Morning")
+        case .noon: tr("Noon")
+        case .afternoon: tr("Afternoon")
+        case .evening: tr("Evening")
         }
     }
 }
 
-// MARK: - Strain
-
-private struct StrainCard: View {
-    let strain: StrainScore
-
-    private static let zoneColors: [Color] = [
-        Color.gray.opacity(0.6), Palette.calm, Palette.good, Palette.fair, Palette.poor,
-    ]
+/// The last three parts of today, and now.
+private struct DayStrip: View {
+    @Environment(StressViewModel.self) private var model
+    let now: Date
+    let latest: StressScore
+    let isFresh: Bool
+    let theme: Theme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: tr("Strain"), systemImage: "flame.fill", tint: Palette.strain)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(String(format: "%.1f", strain.value))
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                Text("/ 21").foregroundStyle(.secondary)
+        HStack(alignment: .top, spacing: 0) {
+            ForEach(started, id: \.self) { part in
+                let state = state(part)
+                SmallBuddy(mood: state.mood, title: part.title, word: state.word, theme: theme)
             }
-            Meter(fraction: strain.value / 21, tint: Palette.strain, height: 8)
-
-            Text(tr("Time in heart-rate zones")).font(.subheadline.weight(.semibold)).padding(.top, 4)
-            let longest = max(strain.minutesInZones.max() ?? 0, 1)
-            VStack(spacing: 8) {
-                ForEach(Array(strain.minutesInZones.enumerated()), id: \.offset) { index, minutes in
-                    HStack(spacing: 10) {
-                        Text(tr("Zone %@", "\(index + 1)"))
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 58, alignment: .leading)
-                        Meter(fraction: minutes / longest, tint: Self.zoneColors[min(index, 4)], height: 10)
-                        Text(tr("%@ min", "\(Int(minutes.rounded()))"))
-                            .font(.caption.weight(.semibold))
-                            .monospacedDigit()
-                            .frame(width: 56, alignment: .trailing)
-                    }
-                }
-            }
-            Text(tr("Zones are 50–100% of max heart rate. More time in higher zones builds strain faster, with diminishing returns near 21."))
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            SmallBuddy(mood: isFresh ? BuddyMood(latest.level) : .unsure, title: tr("Now"),
+                       word: isFresh ? latest.level.word : tr("Not measured"), theme: theme)
         }
-        .card()
+        .contentShape(Rectangle())
+    }
+
+    private var started: [DayPart] {
+        let hour = Calendar.current.component(.hour, from: now)
+        return Array(DayPart.allCases.filter { $0.hours.lowerBound <= hour }.suffix(3))
+    }
+
+    private func state(_ part: DayPart) -> (mood: BuddyMood, word: String) {
+        let calendar = Calendar.current
+        let values = model.todayScores
+            .filter { part.hours.contains(calendar.component(.hour, from: $0.date)) }
+            .map(\.value)
+        if !values.isEmpty {
+            let level = StressLevel(score: Int((Double(values.reduce(0, +)) / Double(values.count)).rounded()))
+            return (BuddyMood(level), level.word)
+        }
+        let start = calendar.startOfDay(for: now)
+        if let from = calendar.date(byAdding: .hour, value: part.hours.lowerBound, to: start),
+           let to = calendar.date(byAdding: .hour, value: part.hours.upperBound, to: start) {
+            let window = DateInterval(start: from, end: to)
+            let asleep = model.todaySleep.compactMap { $0.intersection(with: window)?.duration }.reduce(0, +)
+            if asleep >= window.duration / 2 { return (.sleepy, tr("Asleep")) }
+        }
+        return (.unsure, tr("Not measured"))
     }
 }
 
-// MARK: - Body age
+// MARK: - Nothing in Health
 
-private struct BodyAgeCard: View {
-    let estimate: BodyAgeEstimate?
-    let needsBirthday: Bool
+/// iOS never tells an app whether reading was denied, so this names the usual
+/// reason first and says what else it can be.
+struct NoDataContent: View {
+    let size: CGSize
+    let retry: () async -> Void
+    @Environment(\.openURL) private var openURL
+    @State private var isRetrying = false
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: tr("Body age"), systemImage: "figure.stand", tint: Palette.accent)
-            if let estimate {
-                let difference = estimate.bodyAge - Double(estimate.chronologicalAge)
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(String(format: "%.1f", estimate.bodyAge))
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                    Text(tr("years · actual age %@", "\(estimate.chronologicalAge)")).foregroundStyle(.secondary)
-                }
-                if abs(difference) >= 0.1 {
-                    Pill(
-                        text: difference < 0
-                            ? tr("%@ years younger", String(format: "%.1f", -difference))
-                            : tr("%@ years older", String(format: "%.1f", difference)),
-                        tint: difference < 0 ? Palette.good : Palette.fair,
-                        systemImage: difference < 0 ? "arrow.down.right" : "arrow.up.right"
-                    )
-                }
-                VStack(spacing: 10) {
-                    ForEach(estimate.factors, id: \.name) { factor in
-                        let years = (factor.years * 10).rounded() / 10
-                        HStack {
-                            Text(tr(factor.name)).font(.subheadline)
-                            Spacer()
-                            Text(years == 0 ? "±0" : tr("%@ y", String(format: "%+.1f", years)))
-                                .font(.subheadline.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(years > 0 ? Palette.fair : (years < 0 ? Palette.good : Color.secondary))
-                        }
-                        .padding(.vertical, 2)
-                    }
-                }
-                .padding(12)
-                .background(Palette.inset, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                Text(tr("A rough lifestyle estimate from resting heart rate, cardio fitness, steps and sleep. Not a medical measurement."))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else if needsBirthday {
-                Text(tr("Add your date of birth in the Health app (Profile > Health Details) to see a body age estimate."))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            } else {
-                Text(tr("Not enough data yet: needs resting heart rate, cardio fitness, steps or sleep."))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .card()
-    }
-}
-
-// MARK: - Trends
-
-private struct TrendsCard: View {
-    let days: [DaySummary]
-
-    enum Metric: String, CaseIterable, Identifiable {
-        case recovery, strain, sleep, stress
-        var id: String { rawValue }
-
-        var title: String {
-            switch self {
-            case .recovery: tr("Recovery")
-            case .strain: tr("Strain")
-            case .sleep: tr("Sleep")
-            case .stress: tr("Stress")
-            }
-        }
-    }
-
-    @State private var metric: Metric = .recovery
-
-    private func value(_ day: DaySummary) -> Double? {
-        switch metric {
-        case .recovery: day.recovery.map { Double($0.value) }
-        case .strain: day.strain.value
-        case .sleep: day.sleep.map { $0.asleep / 3600 }
-        case .stress: day.averageStress
-        }
-    }
-
-    private func color(_ day: DaySummary) -> Color {
-        switch metric {
-        case .recovery: day.recovery?.zone.color ?? .gray
-        case .strain: Palette.strain
-        case .sleep: Palette.sleep
-        case .stress: StressLevel(score: Int((day.averageStress ?? 0).rounded())).color
-        }
-    }
-
-    private var domain: ClosedRange<Double> {
-        switch metric {
-        case .recovery, .stress: 0...100
-        case .strain: 0...21
-        case .sleep: 0...max(10, (days.compactMap { $0.sleep?.asleep }.max() ?? 0) / 3600 + 1)
-        }
-    }
-
-    private func formatted(_ value: Double) -> String {
-        switch metric {
-        case .recovery: "\(Int(value.rounded()))%"
-        case .strain: String(format: "%.1f", value)
-        case .sleep: formatDuration(value * 3600)
-        case .stress: "\(Int(value.rounded()))"
-        }
+    /// The name iOS lists the app under, which follows the system language.
+    private var appName: String {
+        Bundle.main.localizedInfoDictionary?["CFBundleDisplayName"] as? String
+            ?? Bundle.main.infoDictionary?["CFBundleDisplayName"] as? String
+            ?? "Phewy"
     }
 
     var body: some View {
-        let values = days.compactMap(value)
-        let average = values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
-        VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: tr("Last 14 days"), systemImage: "chart.bar.fill", tint: Palette.accent)
-            Picker(tr("Metric"), selection: $metric) {
-                ForEach(Metric.allCases) { Text($0.title).tag($0) }
+        let theme = Theme.unsure
+        VStack(spacing: 0) {
+            Headline(title: tr("I cannot see you yet"), detail: tr("Health access is probably turned off"), size: 42, theme: theme)
+            Spacer(minLength: 8)
+            Buddy(mood: .unsure, face: .uneasy, isLively: true)
+                .frame(width: min(190, size.height * 0.28), height: min(190, size.height * 0.28))
+            Spacer(minLength: 8)
+            StepList(steps: [
+                tr("Open the Health app and tap your picture at the top right"),
+                tr("Tap Apps, then %@", appName),
+                tr("Turn everything on, then come back here"),
+            ], theme: theme)
+            Text(tr("Already on? Wear your watch and sit still. The first measurement can take a few hours."))
+                .font(.subheadline)
+                .foregroundStyle(theme.sub)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 14)
+            Spacer(minLength: 18)
+            MainButton(title: tr("Open the Health app"), theme: theme) {
+                if let url = URL(string: "x-apple-health://") { openURL(url) }
             }
-            .pickerStyle(.segmented)
-
-            if let average {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(formatted(average))
-                        .font(.system(.title2, design: .rounded).weight(.bold))
-                        .monospacedDigit()
-                    Text(tr("14-day average")).font(.footnote).foregroundStyle(.secondary)
+            TextLink(title: isRetrying ? tr("Checking…") : tr("Done, try again"), theme: theme) {
+                isRetrying = true
+                Task {
+                    await retry()
+                    isRetrying = false
                 }
             }
-
-            Chart {
-                ForEach(days) { day in
-                    if let value = value(day) {
-                        BarMark(x: .value("Day", day.day, unit: .day), y: .value("Value", value), width: .ratio(0.6))
-                            .foregroundStyle(color(day).gradient)
-                            .cornerRadius(4)
-                    }
-                }
-                if metric == .sleep, let need = days.last?.sleepNeed {
-                    RuleMark(y: .value("Need", need / 3600))
-                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                        .foregroundStyle(Color.secondary)
-                        .annotation(position: .top, alignment: .leading) {
-                            Text(tr("Need")).font(.caption2).foregroundStyle(.secondary)
-                        }
-                } else if let average {
-                    RuleMark(y: .value("Average", average))
-                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                        .foregroundStyle(Color.secondary)
-                }
-            }
-            .chartYScale(domain: domain)
-            .chartXAxis {
-                AxisMarks(values: .stride(by: .day, count: 3)) { _ in
-                    AxisValueLabel(format: .dateTime.month(.defaultDigits).day().locale(L10n.locale))
-                }
-            }
-            .frame(height: 190)
+            .disabled(isRetrying)
+            .padding(.vertical, 6)
         }
-        .card()
+        .frame(minHeight: size.height)
     }
 }
 
-// MARK: - Helpers
+struct StepList: View {
+    let steps: [String]
+    let theme: Theme
 
-extension RecoveryZone {
-    var color: Color {
-        switch self {
-        case .red: Palette.poor
-        case .yellow: Palette.fair
-        case .green: Palette.good
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                HStack(alignment: .firstTextBaseline, spacing: 14) {
+                    Text("\(index + 1)").font(.body.weight(.heavy))
+                    Text(step).font(.body).lineSpacing(3)
+                }
+                .foregroundStyle(theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// How to get a new reading now instead of waiting for one.
+struct MeasureView: View {
+    @Environment(AppRouter.self) private var router
+
+    var body: some View {
+        let theme = Theme.unsure
+        DetailPage(theme: theme) {
+            VStack(spacing: 28) {
+                Buddy(mood: .calm, isLively: true).frame(width: 150, height: 150)
+                Headline(title: tr("Let me take a look"), detail: tr("About 1 minute, on your watch"), theme: theme)
+                StepList(steps: [
+                    tr("Put your watch on snugly and sit down"),
+                    tr("On the watch, open the Mindfulness app and start Breathe for 1 minute"),
+                    tr("Come back here and pull down to refresh"),
+                ], theme: theme)
+                SmallPrint(text: tr("You can also just wait. The watch measures by itself when you sit still, but not when you move."), theme: theme)
+                MainButton(title: tr("Got it"), theme: theme) { router.back() }
+            }
         }
     }
 }

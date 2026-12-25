@@ -4,6 +4,10 @@ import Foundation
 /// from raw HealthKit readings in one place so all three agree.
 public struct StressAnalysis: Sendable, Equatable {
     public enum Status: Sendable, Equatable {
+        /// Health returned no HRV reading at all: access may be off, or the
+        /// Watch has not measured yet. Waiting alone may never fix this, so it
+        /// is not the same as `collecting`.
+        case noData
         /// Not enough history yet to know what "normal" is for this person.
         case collecting(days: Int, needed: Int)
         /// No reading taken awake yet today.
@@ -76,7 +80,7 @@ public struct StressAnalysis: Sendable, Equatable {
         guard let baseline else {
             let days = Set(readings.awake.filter { $0.date < startOfToday }.map { calendar.startOfDay(for: $0.date) }).count
             return StressAnalysis(
-                status: .collecting(days: days, needed: baselineConfig.minimumDays),
+                status: hrv.isEmpty ? .noData : .collecting(days: days, needed: baselineConfig.minimumDays),
                 baseline: nil,
                 todayScores: [],
                 todayRestingHR: todayRestingHR,

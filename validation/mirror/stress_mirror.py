@@ -237,7 +237,7 @@ def analyze(hrv, rhr, workouts, sleep, now, preferred=None, tz=0.0):
     baseline = preferred or build_baseline(awake, rhr, today, tz)
     if baseline is None:
         days = len({day_of(r.start, tz) for r in awake if r.start < today})
-        return dict(status=("collecting", days, 7), baseline=None, scores=[],
+        return dict(status=("collecting", days, 7) if hrv else "noData", baseline=None, scores=[],
                     today_sleep=today_sleep, asleep_today=asleep_today)
     scored = sorted([r for r in awake if is_today(r) and r.sdnn > 0], key=lambda r: r.start)
     scores = [(r.start, score(r, rhr_today, baseline)) for r in scored]

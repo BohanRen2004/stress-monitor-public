@@ -48,6 +48,8 @@ public struct TagImpact: Equatable, Sendable {
 public enum JournalAnalyzer {
     /// Each side needs at least this many mornings before a tag is compared.
     public static let minimumDays = 3
+    /// With fewer days than this a difference is shown, but only as a maybe.
+    public static let daysToBeSure = 7
 
     /// For every tag with enough days on both sides, the average recovery the
     /// morning after a journaled day with the tag and without it, biggest

@@ -1,0 +1,590 @@
+import Charts
+import StressCore
+import SwiftUI
+
+/// How your body is doing: recovery as a blue character, then HRV, sleep,
+/// activity, heart and body age, each with its answer already in the row.
+struct BodyView: View {
+    @Environment(TodayViewModel.self) private var model
+    @Environment(StressViewModel.self) private var stress
+    @Environment(AppRouter.self) private var router
+
+    var body: some View {
+        RootPage(theme: model.report?.today?.recovery == nil || model.phase != .loaded ? .unsure : .rested,
+                 refresh: {
+                     await model.load()
+                     // The HRV row comes from the stress reading.
+                     await stress.load()
+                 }) { size in
+            content(size: size)
+        }
+        .task {
+            guard !DemoLaunch.isEnabled else { return }
+            if model.phase == .idle { await model.load() }
+        }
+    }
+
+    @ViewBuilder
+    private func content(size: CGSize) -> some View {
+        switch model.phase {
+        case .idle, .loading:
+            WaitingContent(title: tr("One moment"), detail: tr("Looking at your sleep and activity"), size: size)
+        case .unavailable:
+            WaitingContent(title: tr("I need an iPhone with an Apple Watch"), detail: tr("Health data is not available on this device."), size: size)
+        case .failed(let message):
+            WaitingContent(title: tr("I could not read your health data"), detail: message,
+                           button: tr("Try again"), action: { Task { await model.load() } }, size: size)
+        case .noData:
+            NoDataContent(size: size) { await model.load() }
+        case .loaded:
+            if let report = model.report, let today = report.today {
+                loaded(report, today: today, size: size)
+            }
+        }
+    }
+
+    private func loaded(_ report: DailyReport, today: DaySummary, size: CGSize) -> some View {
+        let theme: Theme = today.recovery == nil ? .unsure : .rested
+        let side = min(186, max(120, size.height * 0.27))
+        return VStack(spacing: 0) {
+            Headline(title: headline(today.recovery), size: 44, theme: theme)
+            HStack(spacing: 6) {
+                Text(advice(report))
+                if today.recovery != nil {
+                    Button { router.open(.recovery) } label: {
+                        Text(tr("Why?")).fontWeight(.bold).underline().foregroundStyle(theme.ink)
+                            .padding(.vertical, 6)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(Press())
+                }
+            }
+            .font(.body)
+            .foregroundStyle(theme.sub)
+            .multilineTextAlignment(.center)
+            .padding(.top, 6)
+            Spacer(minLength: 4)
+            Buddy(mood: today.recovery == nil ? .unsure : .rested, face: face(today.recovery), isLively: true)
+                .frame(width: side, height: side)
+            Spacer(minLength: 4)
+            if let recovery = today.recovery {
+                EndsBar(fraction: Double(recovery.value) / 100, low: tr("Tired"), high: tr("Fresh"),
+                        tint: Palette.fixed(0x3F74E3), theme: theme)
+                    .padding(.bottom, 4)
+            }
+            HRVRow(theme: theme)
+            RowLine(theme: theme)
+            LinkRow(title: tr("Sleep"), value: today.sleepPerformance.map(sleepAnswer) ?? tr("Not measured"), theme: theme) { router.open(.sleep) }
+            RowLine(theme: theme)
+            LinkRow(title: tr("Activity"), value: activityAnswer(today.strain.value, target: report.readiness?.targetStrain), theme: theme) { router.open(.activity) }
+            RowLine(theme: theme)
+            LinkRow(title: tr("Heart"), value: tr("ECG and blood pressure"), theme: theme) { router.open(.heart) }
+            RowLine(theme: theme)
+            LinkRow(title: tr("Body age"), value: bodyAgeAnswer, theme: theme) { router.open(.bodyAge) }
+            RowLine(theme: theme)
+            LinkRow(title: tr("Any alcohol or coffee today?"), theme: theme) { router.open(.journal) }
+        }
+        .frame(minHeight: size.height)
+    }
+
+    private func headline(_ recovery: RecoveryScore?) -> String {
+        switch recovery?.zone {
+        case .green: tr("Well recovered")
+        case .yellow: tr("Half recovered")
+        case .red: tr("Not recovered yet")
+        case nil: tr("I do not know how rested you are")
+        }
+    }
+
+    private func face(_ recovery: RecoveryScore?) -> BuddyMood? {
+        switch recovery?.zone {
+        case .yellow: .uneasy
+        case .red: .sad
+        default: nil
+        }
+    }
+
+    private func advice(_ report: DailyReport) -> String {
+        switch report.readiness?.level {
+        case .push: tr("You can go hard today.")
+        case .moderate: tr("Normal exercise is fine today.")
+        case .rest: tr("Take it easy today.")
+        case nil: tr("Wear your watch to bed for a week, and I will know.")
+        }
+    }
+
+    private var bodyAgeAnswer: String {
+        guard let estimate = model.bodyAge else { return tr("not known yet") }
+        return bodyAgeDifference(estimate)
+    }
+}
+
+func sleepAnswer(_ performance: Double) -> String {
+    switch performance {
+    case 0.9...: tr("Slept enough")
+    case 0.75..<0.9: tr("Slept a little short")
+    default: tr("Slept too little")
+    }
+}
+
+/// Today's strain against what your recovery allows.
+func activityAnswer(_ strain: Double, target: ClosedRange<Double>?) -> String {
+    guard let target else { return strain < 6 ? tr("not much yet") : tr("fairly active") }
+    if strain > target.upperBound { return tr("more than enough") }
+    return strain >= target.lowerBound ? tr("just right") : tr("room for more")
+}
+
+func bodyAgeDifference(_ estimate: BodyAgeEstimate) -> String {
+    // A rough estimate: whole years only, and under a year is no difference.
+    let difference = (estimate.bodyAge - Double(estimate.chronologicalAge)).rounded()
+    let years = "\(Int(abs(difference)))"
+    if difference == 0 { return tr("about the same as your real age") }
+    return difference < 0 ? tr("%@ years younger", years) : tr("%@ years older", years)
+}
+
+// MARK: - Recovery
+
+/// The three things recovery is made of, then the last two weeks.
+struct RecoveryView: View {
+    @Environment(TodayViewModel.self) private var model
+    @Environment(AppRouter.self) private var router
+
+    var body: some View {
+        let theme = Theme.rested
+        DetailPage(theme: theme) {
+            if let report = model.report, let recovery = report.today?.recovery {
+                VStack(spacing: 0) {
+                    Buddy(mood: .rested, isLively: true).frame(width: 120, height: 120)
+                    Headline(title: tr("How I can tell"), detail: tr("%@ of 100 recovered", "\(recovery.value)"), theme: theme)
+                        .padding(.bottom, 8)
+                    part(tr("Heartbeat while asleep"), recovery.hrvPart,
+                         detail: tr("The gaps between heartbeats (HRV) averaged %@ ms. This counts most.", "\(Int(recovery.nightlyHRVMs.rounded()))"), theme: theme)
+                    RowLine(theme: theme)
+                    part(tr("Heartbeat at rest"), recovery.restingHRPart, detail: tr("Slower than usual means better rested."), theme: theme)
+                    RowLine(theme: theme)
+                    part(tr("Sleep"), recovery.sleepPart, detail: tr("How much of what you need you got."), theme: theme)
+                    RowLine(theme: theme)
+                    HistoryChart(days: report.days, theme: theme).padding(.vertical, 20)
+                    SmallPrint(text: tr("Each is compared with what is usual for you. This is an estimate, not a medical check."), theme: theme)
+                        .padding(.bottom, 20)
+                    MainButton(title: tr("Got it"), theme: theme) { router.back() }
+                }
+            }
+        }
+    }
+
+    private func part(_ title: String, _ value: Double?, detail: String, theme: Theme) -> some View {
+        let word: String = switch value {
+        case nil: tr("Not measured")
+        case .some(67...): tr("good")
+        case .some(34..<67): tr("medium")
+        default: tr("low")
+        }
+        return FactRow(title: title, value: word, detail: detail, theme: theme)
+    }
+}
+
+/// Two weeks of recovery, sleep or activity as plain bars. A tap on a day
+/// shows its value.
+private struct HistoryChart: View {
+    let days: [DaySummary]
+    let theme: Theme
+
+    enum Metric: CaseIterable {
+        case recovery, sleep, activity
+
+        var title: String {
+            switch self {
+            case .recovery: tr("Recovery")
+            case .sleep: tr("Sleep")
+            case .activity: tr("Activity")
+            }
+        }
+    }
+
+    @State private var metric: Metric = .recovery
+    @State private var selected: Date?
+
+    private func value(_ day: DaySummary) -> Double? {
+        switch metric {
+        case .recovery: day.recovery.map { Double($0.value) }
+        case .sleep: day.sleep.map { $0.asleep / 3600 }
+        case .activity: day.strain.value
+        }
+    }
+
+    private func text(_ value: Double) -> String {
+        switch metric {
+        case .recovery: tr("%@ of 100", "\(Int(value.rounded()))")
+        case .sleep: formatDuration(value * 3600)
+        case .activity: tr("%@ of 21", String(format: "%.1f", value))
+        }
+    }
+
+    private var caption: String {
+        let values = days.compactMap(value)
+        if let selected, let day = days.first(where: { Calendar.current.isDate($0.day, inSameDayAs: selected) }) {
+            let date = day.day.formatted(.dateTime.month().day().locale(L10n.locale))
+            return "\(date)  \(value(day).map(text) ?? tr("Not measured"))"
+        }
+        guard !values.isEmpty else { return tr("Not measured") }
+        return tr("On average %@. Tap a day to see it.", text(values.reduce(0, +) / Double(values.count)))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(tr("Last 14 days")).font(.title2.weight(.heavy)).foregroundStyle(theme.ink)
+            Picker(tr("What to show"), selection: $metric) {
+                ForEach(Metric.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            Text(caption).font(.callout).foregroundStyle(theme.sub)
+            Chart {
+                ForEach(days) { day in
+                    if let value = value(day) {
+                        BarMark(x: .value("Day", day.day, unit: .day), y: .value("Value", value), width: .ratio(0.6))
+                            .foregroundStyle(Palette.fixed(0x3F74E3).opacity(isDimmed(day) ? 0.35 : 1))
+                            .cornerRadius(6)
+                    }
+                }
+            }
+            .chartXSelection(value: $selected)
+            .chartYAxis(.hidden)
+            .chartXAxis {
+                AxisMarks(values: .stride(by: .day, count: 3)) { _ in
+                    AxisValueLabel(format: .dateTime.month(.defaultDigits).day().locale(L10n.locale))
+                }
+            }
+            .frame(height: 150)
+        }
+    }
+
+    private func isDimmed(_ day: DaySummary) -> Bool {
+        guard let selected else { return false }
+        return !Calendar.current.isDate(day.day, inSameDayAs: selected)
+    }
+}
+
+// MARK: - Sleep
+
+struct SleepView: View {
+    @Environment(TodayViewModel.self) private var model
+
+    var body: some View {
+        let theme = Theme.night
+        DetailPage(theme: theme) {
+            if let report = model.report, let today = report.today, let night = today.sleep {
+                VStack(spacing: 0) {
+                    Headline(title: today.sleepPerformance.map(sleepAnswer) ?? tr("Sleep"), detail: detail(night, need: today.sleepNeed),
+                             size: 44, theme: theme)
+                    SleepingBuddy().frame(maxWidth: 290).padding(.vertical, 12)
+                    if night.hasStages {
+                        PartsBar(parts: [
+                            part(tr("Deep"), night.deep, 0x6E6AE0),
+                            part(tr("Light"), night.core, 0xA5A2F5),
+                            part(tr("Dreaming"), night.rem, 0xFFD98A),
+                            part(tr("Awake"), night.awake, 0xFFFFFF),
+                        ], theme: theme)
+                        .padding(.bottom, 20)
+                    }
+                    RowLine(theme: theme)
+                    VitalFindings(readings: model.sleepVitals, theme: theme)
+                    RowLine(theme: theme)
+                    FactRow(title: tr("Fell asleep and woke up"), value: tr("%@ – %@", time(night.start), time(night.end)), theme: theme)
+                    RowLine(theme: theme)
+                    FactRow(title: tr("Sleep missed this week"), value: formatDuration(report.sleepDebt), theme: theme)
+                    ForEach(model.sleepVitals) { reading in
+                        RowLine(theme: theme)
+                        FactRow(title: reading.kind.title, value: reading.kind.text(reading), detail: reading.kind.usual(reading), theme: theme)
+                    }
+                    SmallPrint(text: report.todaySleepIsFromYesterday
+                               ? tr("This is your last sleep, which ended yesterday. The next one shows up after you wake.")
+                               : tr("Compared with your own last 14 nights. Not a medical check."), theme: theme)
+                        .padding(.top, 16)
+                }
+            } else {
+                VStack(spacing: 20) {
+                    Headline(title: tr("I did not see you sleep"),
+                             detail: tr("Wear your watch to bed and turn on Sleep Focus. In the morning it all shows up here."), theme: theme)
+                    SleepingBuddy().frame(maxWidth: 290)
+                }
+                .padding(.top, 12)
+            }
+        }
+    }
+
+    private func detail(_ night: SleepNight, need: TimeInterval) -> String {
+        let missing = need - night.asleep
+        // Under a quarter of an hour is as good as enough.
+        if missing < 15 * 60 { return tr("You slept %@, just what you need", formatDuration(night.asleep)) }
+        return tr("You slept %@, %@ less than you need", formatDuration(night.asleep), formatDuration(missing))
+    }
+
+    private func part(_ name: String, _ duration: TimeInterval, _ color: UInt32) -> PartsBar.Part {
+        PartsBar.Part(name: name, value: duration, text: formatDuration(duration), color: Palette.fixed(color))
+    }
+
+    private func time(_ date: Date) -> String {
+        date.formatted(.dateTime.hour().minute().locale(L10n.locale))
+    }
+}
+
+/// The purple character asleep under a moon.
+struct SleepingBuddy: View {
+    var body: some View {
+        Buddy(mood: .sleepy, isLively: true)
+            .padding(.horizontal, 30)
+            .overlay(alignment: .topTrailing) {
+                Image(systemName: "moon.fill")
+                    .font(.system(size: 46))
+                    .foregroundStyle(Palette.fixed(0xFFE27A))
+            }
+            .overlay(alignment: .topLeading) {
+                Image(systemName: "zzz")
+                    .font(.system(size: 34, weight: .bold))
+                    .foregroundStyle(Palette.fixed(0xBFC1EC))
+                    .padding(.top, 8)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// Only what was different last night, in plain words.
+private struct VitalFindings: View {
+    let readings: [VitalReading]
+    let theme: Theme
+
+    var body: some View {
+        let unusual = readings.filter(\.isUnusual)
+        let known = readings.filter { $0.status != .learning }
+        VStack(spacing: 0) {
+            ForEach(unusual) { reading in
+                Finding(title: title(reading), detail: reason(reading), theme: theme)
+            }
+            if known.isEmpty {
+                Finding(title: tr("Still learning your nights"), detail: tr("After 5 nights I can tell what is unusual for you."), theme: theme)
+            } else if unusual.isEmpty {
+                Finding(title: tr("Everything as usual"), detail: tr("Heartbeat, breathing and temperature are like your other nights."), theme: theme)
+            }
+        }
+    }
+
+    private func title(_ reading: VitalReading) -> String {
+        let isAbove = reading.status == .above
+        let difference = abs(reading.deviation ?? 0)
+        switch reading.kind {
+        case .wristTemperature:
+            let degrees = String(format: "%.1f°C", difference)
+            return isAbove ? tr("Your wrist was %@ warmer than usual", degrees) : tr("Your wrist was %@ cooler than usual", degrees)
+        case .heartRate:
+            return isAbove ? tr("Your heart beat faster than usual") : tr("Your heart beat slower than usual")
+        case .hrv:
+            return isAbove ? tr("You were more relaxed than usual") : tr("You were tenser than usual")
+        case .respiratoryRate:
+            return isAbove ? tr("You breathed faster than usual") : tr("You breathed slower than usual")
+        case .oxygenSaturation:
+            return isAbove ? tr("Your blood oxygen was higher than usual") : tr("Your blood oxygen was lower than usual")
+        }
+    }
+
+    private func reason(_ reading: VitalReading) -> String {
+        reading.kind == .wristTemperature
+            ? tr("A warm room or alcohol can do that. The start of a cold can too.")
+            : tr("A late meal, alcohol, a short night or the start of a cold can do that.")
+    }
+}
+
+extension VitalKind {
+    var title: String {
+        switch self {
+        case .hrv: tr("Gaps between heartbeats")
+        case .heartRate: tr("Heartbeats a minute")
+        case .respiratoryRate: tr("Breaths a minute")
+        case .oxygenSaturation: tr("Blood oxygen")
+        case .wristTemperature: tr("Wrist temperature")
+        }
+    }
+
+    /// Wrist temperature is shown as a change from your usual, like in the
+    /// Health app, since the absolute value depends on the room.
+    func text(_ reading: VitalReading) -> String {
+        if self == .wristTemperature, let deviation = reading.deviation { return format(deviation, signed: true) }
+        return format(reading.value)
+    }
+
+    func usual(_ reading: VitalReading) -> String {
+        guard let low = reading.usualLow, let high = reading.usualHigh, let usual = reading.usual else {
+            return tr("Needs 5 earlier nights")
+        }
+        if self == .wristTemperature {
+            return tr("Usually %@ to %@", format(low - usual, signed: true), format(high - usual, signed: true))
+        }
+        return tr("Usually %@ to %@", format(low), format(high))
+    }
+
+    private func format(_ value: Double, signed: Bool = false) -> String {
+        switch self {
+        case .hrv: tr("%@ ms", "\(Int(value.rounded()))")
+        case .heartRate: "\(Int(value.rounded()))"
+        case .respiratoryRate: String(format: "%.1f", value)
+        case .oxygenSaturation: String(format: "%.1f%%", value)
+        case .wristTemperature: String(format: signed ? "%+.1f°C" : "%.1f°C", value)
+        }
+    }
+}
+
+// MARK: - Activity
+
+struct ActivityView: View {
+    @Environment(TodayViewModel.self) private var model
+
+    var body: some View {
+        let theme = Theme.rested
+        DetailPage(theme: theme) {
+            if let report = model.report, let today = report.today {
+                let target = report.readiness?.targetStrain
+                VStack(spacing: 0) {
+                    Buddy(mood: .rested, isLively: true).frame(width: 140, height: 140)
+                    Headline(title: headline(today.strain.value, target: target), detail: detail(today.strain.value, target: target), theme: theme)
+                        .padding(.bottom, 24)
+                    EndsBar(fraction: today.strain.value / 21, low: tr("Did not move"), high: tr("Gave it everything"),
+                            tint: Palette.fixed(0x3F74E3), theme: theme,
+                            target: target.map { ($0.lowerBound / 21)...($0.upperBound / 21) })
+                    if target != nil {
+                        SmallPrint(text: tr("The pale stretch is a good amount for today."), theme: theme).padding(.top, 8)
+                    }
+                    Text(tr("How hard your heart worked"))
+                        .font(.title2.weight(.heavy))
+                        .foregroundStyle(theme.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 28)
+                    ForEach(Array(today.strain.minutesInZones.enumerated()), id: \.offset) { index, minutes in
+                        if index > 0 { RowLine(theme: theme) }
+                        FactRow(title: zone(index), value: tr("%@ min", "\(Int(minutes.rounded()))"), theme: theme)
+                    }
+                    SmallPrint(text: tr("Counted from your heartbeat all day (%@ of 21). An estimate, not a medical measurement.",
+                                        String(format: "%.1f", today.strain.value)), theme: theme)
+                        .padding(.top, 16)
+                }
+            }
+        }
+    }
+
+    private func headline(_ strain: Double, target: ClosedRange<Double>?) -> String {
+        guard let target else { return strain < 6 ? tr("You have not moved much") : tr("You have been active") }
+        if strain > target.upperBound { return tr("That is enough for today") }
+        return strain >= target.lowerBound ? tr("Just the right amount") : tr("You could move a bit more")
+    }
+
+    private func detail(_ strain: Double, target: ClosedRange<Double>?) -> String? {
+        guard let target else { return nil }
+        if strain > target.upperBound { return tr("Give your body a rest now") }
+        return strain >= target.lowerBound ? tr("It fits how recovered you are") : tr("A walk would do")
+    }
+
+    private func zone(_ index: Int) -> String {
+        switch index {
+        case 0: tr("Very easy")
+        case 1: tr("Easy")
+        case 2: tr("Moderate")
+        case 3: tr("Hard")
+        default: tr("Very hard")
+        }
+    }
+}
+
+// MARK: - Body age
+
+struct BodyAgeView: View {
+    @Environment(TodayViewModel.self) private var model
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        let theme = Theme.rested
+        DetailPage(theme: theme) {
+            VStack(spacing: 0) {
+                Buddy(mood: model.bodyAge == nil ? .unsure : .rested, isLively: true).frame(width: 150, height: 150)
+                if let estimate = model.bodyAge {
+                    Headline(title: tr("Your body is %@", "\(Int(estimate.bodyAge.rounded()))"),
+                             detail: tr("You are %@: %@", "\(estimate.chronologicalAge)", bodyAgeDifference(estimate)), theme: theme)
+                        .padding(.bottom, 16)
+                    ForEach(Array(estimate.factors.enumerated()), id: \.element.name) { index, factor in
+                        if index > 0 { RowLine(theme: theme) }
+                        FactRow(title: tr(factor.name), value: effect(factor.years), theme: theme)
+                    }
+                    SmallPrint(text: tr("A rough estimate from how you live. Not a medical measurement."), theme: theme).padding(.top, 16)
+                } else if model.needsBirthday {
+                    Headline(title: tr("I need your birthday"),
+                             detail: tr("In the Health app, tap your picture, then Health Details, and fill in your date of birth."), theme: theme)
+                        .padding(.bottom, 24)
+                    MainButton(title: tr("Open the Health app"), theme: theme) {
+                        if let url = URL(string: "x-apple-health://") { openURL(url) }
+                    }
+                } else {
+                    Headline(title: tr("I do not know yet"), detail: tr("I need a few days of steps, sleep and heartbeat first."), theme: theme)
+                }
+            }
+        }
+    }
+
+    private func effect(_ years: Double) -> String {
+        if abs(years) < 0.5 { return tr("hardly any difference") }
+        return years < 0 ? tr("makes you younger") : tr("makes you older")
+    }
+}
+
+// MARK: - Journal
+
+/// What happened before a sleep, one tap each. The default is the day before
+/// the next sleep (`DailyReport.journalDay`): for a late sleeper at 2 AM that
+/// is still yesterday.
+struct JournalView: View {
+    @Environment(TodayViewModel.self) private var model
+    @State private var showsEarlier = false
+
+    var body: some View {
+        let theme = Theme.rested
+        let log = WellbeingLog.shared
+        let calendar = Calendar.current
+        let current = calendar.startOfDay(for: model.report?.journalDay ?? model.report?.today?.day ?? .now)
+        let day = showsEarlier ? calendar.date(byAdding: .day, value: -1, to: current) ?? current : current
+        let selected = log.tags(on: day)
+        DetailPage(theme: theme) {
+            VStack(spacing: 0) {
+                Headline(title: tr("Any of these?"), detail: tr("One tap notes it, another takes it back"), theme: theme)
+                Picker(tr("Day"), selection: $showsEarlier) {
+                    Text(tr("Before next sleep")).tag(false)
+                    Text(tr("Before last sleep")).tag(true)
+                }
+                .pickerStyle(.segmented)
+                .padding(.vertical, 20)
+                ForEach(JournalTag.allCases) { tag in
+                    let isOn = selected.contains(tag)
+                    Button {
+                        Haptics.success()
+                        withAnimation(.snappy) { log.toggle(tag, on: day) }
+                    } label: {
+                        HStack(spacing: 16) {
+                            Image(systemName: tag.systemImage)
+                                .font(.title3)
+                                .foregroundStyle(theme.sub)
+                                .frame(width: 32)
+                            Text(tag.title).font(.body.weight(.bold)).foregroundStyle(theme.ink)
+                            Spacer(minLength: 8)
+                            Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                                .font(.title2)
+                                .foregroundStyle(isOn ? theme.ink : theme.sub.opacity(0.5))
+                        }
+                        .frame(minHeight: 58)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(Press())
+                    .accessibilityAddTraits(isOn ? .isSelected : [])
+                    RowLine(theme: theme)
+                }
+                SmallPrint(text: tr("After a few weeks I can tell you which of these leaves you less recovered."), theme: theme)
+                    .padding(.top, 20)
+            }
+        }
+    }
+}

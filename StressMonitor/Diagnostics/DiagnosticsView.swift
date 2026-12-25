@@ -194,7 +194,7 @@ struct DiagnosticsView: View {
         } header: {
             Text(tr("HealthKit permissions"))
         } footer: {
-            Text(tr("Check read access in Settings > Health > Data Access & Devices > StressMonitor. A type with access but no samples above means the Watch did not write any."))
+            Text(tr("Check read access in Settings > Health > Data Access & Devices > Phewy. A type with access but no samples above means the Watch did not write any."))
         }
     }
 }

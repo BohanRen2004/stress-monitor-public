@@ -4,7 +4,6 @@ import StressCore
 import SwiftUI
 import WatchConnectivity
 
-/// A weather scale rather than faces, so it reads at a glance on a small screen.
 extension Mood {
     var title: String {
         switch self {
@@ -13,26 +12,6 @@ extension Mood {
         case .okay: tr("Okay")
         case .low: tr("Down")
         case .rough: tr("Rough")
-        }
-    }
-
-    var systemImage: String {
-        switch self {
-        case .great: "sun.max.fill"
-        case .good: "cloud.sun.fill"
-        case .okay: "cloud.fill"
-        case .low: "cloud.drizzle.fill"
-        case .rough: "cloud.bolt.rain.fill"
-        }
-    }
-
-    var tint: Color {
-        switch self {
-        case .great: Palette.good
-        case .good: Palette.calm
-        case .okay: Palette.strain
-        case .low: Palette.fair
-        case .rough: Palette.poor
         }
     }
 }

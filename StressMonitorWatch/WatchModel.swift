@@ -12,6 +12,7 @@ final class WatchModel {
         case idle
         case loading
         case unavailable
+        case noData
         case collecting(days: Int, needed: Int)
         case noReadingToday
         case ready
@@ -177,6 +178,7 @@ final class WatchModel {
             isDemo = false
             demoClock = nil
             apply(result)
+            await StressAlerts.shared.consider(result.todayScores, now: now)
         } catch let error where error.isHealthDataLocked {
             // Background wake while the Watch is locked: keep what is shown.
         } catch {
@@ -223,12 +225,11 @@ final class WatchModel {
     private func apply(_ result: StressAnalysis) {
         analysis = result
         switch result.status {
+        case .noData: phase = .noData
         case .collecting(let days, let needed): phase = .collecting(days: days, needed: needed)
         case .noReadingToday: phase = .noReadingToday
         case .ready: phase = .ready
         }
-
-        if !isDemo { StressAlerts.shared.consider(result.current) }
 
         // Reloading complications spends the widget's daily budget, so only do
         // it when the reading they show has changed.

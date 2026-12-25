@@ -6,9 +6,18 @@ struct StressMonitorApp: App {
     @State private var heart = HeartViewModel()
     @State private var today = TodayViewModel()
     @State private var trends = TrendsViewModel()
-    @State private var tab = DemoLaunch.tab ?? "today"
+    @State private var router = AppRouter()
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(AppLanguage.storageKey) private var language = AppLanguage.system.rawValue
+
+    /// The introduction comes before the tabs, because opening a tab asks for
+    /// Health access straight away.
+    private enum Gate { case checking, welcome, app }
+    @State private var gate: Gate = {
+        if DemoLaunch.welcomePage != nil { return .welcome }
+        // Screenshot and Simulator test runs go straight to the app.
+        return DemoLaunch.isEnabled || DemoLaunch.seedsHealth || DemoLaunch.opensDiagnostics ? .app : .checking
+    }()
 
     init() {
         WatchSync.shared.activate()
@@ -22,38 +31,36 @@ struct StressMonitorApp: App {
 
     var body: some Scene {
         WindowGroup {
-            TabView(selection: $tab) {
-                TodayView()
-                    .tabItem { Label(tr("Today"), systemImage: "gauge.with.dots.needle.67percent") }
-                    .tag("today")
-                HomeView()
-                    .tabItem { Label(tr("Stress"), systemImage: "waveform.path.ecg") }
-                    .tag("stress")
-                TrendsView()
-                    .tabItem { Label(tr("Trends"), systemImage: "chart.bar.xaxis") }
-                    .tag("trends")
-                HeartView()
-                    .tabItem { Label(tr("Heart"), systemImage: "heart.text.square") }
-                    .tag("heart")
-                SettingsView()
-                    .tabItem { Label(tr("Settings"), systemImage: "gearshape") }
-                    .tag("settings")
+            Group {
+                switch gate {
+                case .checking:
+                    Theme.unsure.background.ignoresSafeArea()
+                        .task {
+                            // Someone who already answered the Health sheet
+                            // (an update from an older version) skips the introduction.
+                            gate = await HealthKitService.shared.needsAuthorizationRequest() ? .welcome : .app
+                        }
+                case .welcome:
+                    WelcomeView(startPage: (DemoLaunch.welcomePage ?? 1) - 1) { gate = .app }
+                case .app:
+                    if DemoLaunch.tab == "settings" {
+                        // The Simulator test needs the settings on their own.
+                        SettingsView().task { await loadAtLaunch() }
+                    } else {
+                        tabs
+                    }
+                }
             }
             // Rebuild every screen when the language changes; the view models
             // (and the data they loaded) stay.
             .id(language)
             .environment(\.locale, AppLanguage(rawValue: language)?.locale ?? .autoupdatingCurrent)
-            .tint(Palette.accent)
+            .tint(Theme.plain.ink)
             .environment(model)
             .environment(heart)
             .environment(today)
             .environment(trends)
-            .task {
-                // Load the stress score at launch whichever tab is open: this is
-                // also what sends the 30-day baseline to the Watch.
-                guard !DemoLaunch.isEnabled, !DemoLaunch.seedsHealth else { return }
-                await model.load()
-            }
+            .environment(router)
             #if DEBUG
             // Simulator test: shows the seeding progress for the UI test to read.
             .overlay(alignment: .bottom) {
@@ -78,4 +85,73 @@ struct StressMonitorApp: App {
             }
         }
     }
+
+    private var tabs: some View {
+        NavigationStack(path: $router.path) {
+            Group {
+                switch router.tab {
+                case .today: TodayView()
+                case .trends: TrendsView()
+                case .body: BodyView()
+                }
+            }
+            .navigationDestination(for: Screen.self) { screen in
+                switch screen {
+                case .why: WhyView()
+                case .day: DayView()
+                case .feel: FeelView()
+                case .feelings: FeelingsView()
+                case .breathe: BreathingView()
+                case .measure: MeasureView()
+                case .talk: TalkView()
+                case .week: WeekView()
+                case .month: MonthView()
+                case .impact: ImpactView()
+                case .recovery: RecoveryView()
+                case .hrv: HRVView()
+                case .sleep: SleepView()
+                case .activity: ActivityView()
+                case .heart: HeartView()
+                case .bodyAge: BodyAgeView()
+                case .journal: JournalView()
+                }
+            }
+        }
+        // The Sleep page is dark in light mode too; the back button follows it.
+        .tint(router.path.last == .sleep ? Theme.night.ink : Theme.plain.ink)
+        .sheet(isPresented: $router.showsSettings) { SettingsView().tint(Theme.plain.ink) }
+        .task { await loadAtLaunch() }
+        .task { await keepFresh() }
+    }
+
+    /// The watch measures every few minutes. While the app is open and in
+    /// front, look again every few minutes, so "measured 30 minutes ago" does
+    /// not sit there until someone pulls down.
+    @MainActor
+    private func keepFresh() async {
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(120))
+            guard !Task.isCancelled, UIApplication.shared.applicationState == .active else { continue }
+            await model.refreshIfStale(olderThan: 4 * 60)
+        }
+    }
+
+    /// Loads the stress score at launch whichever tab is open: this is also
+    /// what sends the 30-day baseline to the Watch.
+    private func loadAtLaunch() async {
+        #if DEBUG
+        if DemoLaunch.isEnabled { return loadDemo() }
+        #endif
+        guard !DemoLaunch.seedsHealth else { return }
+        await model.load()
+    }
+
+    #if DEBUG
+    private func loadDemo() {
+        model.loadDemo()
+        today.loadDemo()
+        trends.loadDemo()
+        heart.loadDemo(baseline: model.baseline)
+    }
+    #endif
 }

@@ -74,61 +74,65 @@ jobs:
             sleep 6
             xcrun simctl io "$PHONE" screenshot "shots/iphone-$name.png"
           }
-          shoot 1-today-top     -tab today
-          shoot 2-today-recovery -tab today -scroll recovery
-          shoot 3-today-sleep   -tab today -scroll sleep
-          shoot 3b-today-vitals -tab today -scroll vitals
-          shoot 4-today-strain  -tab today -scroll strain
-          shoot 4b-today-journal -tab today -scroll journal
-          shoot 4c-today-impact -tab today -scroll impact
-          shoot 5b-today-week   -tab today -scroll week
-          shoot 5-today-bodyage -tab today -scroll bodyAge
-          shoot 6-today-trends  -tab today -scroll trends
-          shoot 7-stress        -tab stress
-          shoot 7b-stress-trend -tab stress -scroll trend
-          shoot 7c-stress-feel  -tab stress -scroll feel
-          shoot 7e-stress-insight -tab stress -scroll insight
-          shoot 7f-stress-summary -tab stress -scroll summary
-          shoot 7g-stress-reading -tab stress -scroll reading
-          shoot 10-trends       -tab trends
-          shoot 10b-trends-hours -tab trends -scroll hours
-          shoot 10e-trends-days -tab trends -scroll hours -sheet days
-          shoot 10c-trends-levels -tab trends -scroll levels
-          shoot 10d-trends-heart -tab trends -scroll heart
-          shoot 7d-breathe      -tab stress -sheet breathe
-          shoot 8-heart         -tab heart
-          shoot 9-settings      -tab settings
+          # Simplified Chinese first: that is what the app is reviewed in.
+          zh="-appLanguage zh-Hans -AppleLanguages (zh-Hans)"
+          shoot zh-01-today      -tab today $zh
+          shoot zh-02-today-calm -tab today -state calm $zh
+          shoot zh-03-today-moderate -tab today -state moderate $zh
+          shoot zh-04-today-stale -tab today -state stale $zh
+          shoot zh-05-today-nodata -tab today -state nodata $zh
+          for screen in why day feel feelings breathe measure; do
+            shoot "zh-today-$screen" -tab today -screen $screen $zh
+          done
+          shoot zh-talk-1-start  -tab today -screen talk $zh
+          shoot zh-talk-2-sick   -tab today -screen talk -say 我一直咳嗽，好像发烧了 $zh
+          shoot zh-talk-3-heart  -tab today -screen talk -say 心跳怎么这么快 $zh
+          shoot zh-talk-4-danger -tab today -screen talk -say 我胸口很痛，喘不上气 $zh
+          shoot zh-06-trends     -tab trends $zh
+          for screen in week month impact; do
+            shoot "zh-trends-$screen" -tab trends -screen $screen $zh
+          done
+          shoot zh-07-body       -tab body $zh
+          for screen in recovery hrv sleep activity heart bodyAge journal; do
+            shoot "zh-body-$screen" -tab body -screen $screen $zh
+          done
+          shoot zh-body-hrv-usual -tab body -screen hrv -state calm $zh
+          shoot zh-body-hrv-stale -tab body -screen hrv -state stale $zh
+          shoot zh-body-hrv-none  -tab body -screen hrv -state nodata $zh
+          shoot zh-08-settings   -tab settings $zh
+          for page in 1 2 3; do
+            shoot "zh-09-welcome-$page" -welcome $page $zh
+          done
           # Dark appearance
           xcrun simctl ui "$PHONE" appearance dark
-          shoot dark-1-today-top -tab today
-          shoot dark-3-today-sleep -tab today -scroll sleep
-          shoot dark-4c-today-impact -tab today -scroll impact
-          shoot dark-7-stress    -tab stress
-          shoot dark-7b-stress-trend -tab stress -scroll trend
-          shoot dark-7c-stress-feel -tab stress -scroll feel
-          shoot dark-8-heart     -tab heart
-          shoot dark-10b-trends-hours -tab trends -scroll hours
-          shoot dark-3b-today-vitals -tab today -scroll vitals
+          shoot zh-dark-today    -tab today $zh
+          shoot zh-dark-calm     -tab today -state calm $zh
+          shoot zh-dark-why      -tab today -screen why $zh
+          shoot zh-dark-feel     -tab today -screen feel $zh
+          shoot zh-dark-talk     -tab today -screen talk -say 我好像感冒了 $zh
+          shoot zh-dark-trends   -tab trends $zh
+          shoot zh-dark-body     -tab body $zh
+          shoot zh-dark-sleep    -tab body -screen sleep $zh
+          shoot zh-dark-heart    -tab body -screen heart $zh
           xcrun simctl ui "$PHONE" appearance light
-          # Simplified Chinese, as picked in Settings
-          zh="-appLanguage zh-Hans -AppleLanguages (zh-Hans)"
-          shoot zh-1-today-top  -tab today $zh
-          shoot zh-3-today-sleep -tab today -scroll sleep $zh
-          shoot zh-5-today-bodyage -tab today -scroll bodyAge $zh
-          shoot zh-4b-today-journal -tab today -scroll journal $zh
-          shoot zh-5b-today-week -tab today -scroll week $zh
-          shoot zh-7-stress     -tab stress $zh
-          shoot zh-7b-stress-trend -tab stress -scroll trend $zh
-          shoot zh-7c-stress-feel -tab stress -scroll feel $zh
-          shoot zh-7e-stress-insight -tab stress -scroll insight $zh
-          shoot zh-8-heart      -tab heart $zh
-          shoot zh-3b-today-vitals -tab today -scroll vitals $zh
-          shoot zh-7f-stress-summary -tab stress -scroll summary $zh
-          shoot zh-7g-stress-reading -tab stress -scroll reading $zh
-          shoot zh-10-trends    -tab trends $zh
-          shoot zh-10b-trends-hours -tab trends -scroll hours $zh
-          shoot zh-10e-trends-days -tab trends -scroll hours -sheet days $zh
-          shoot zh-9-settings   -tab settings $zh
+          # English
+          shoot en-01-today      -tab today
+          shoot en-02-why        -tab today -screen why
+          shoot en-03-breathe    -tab today -screen breathe
+          shoot en-talk-sick     -tab today -screen talk -say cough
+          shoot en-04-trends     -tab trends
+          shoot en-05-week       -tab trends -screen week
+          shoot en-06-body       -tab body
+          shoot en-07-sleep      -tab body -screen sleep
+          shoot en-08-settings   -tab settings
+          shoot en-09-welcome    -welcome 1
+          # Largest standard text size
+          xcrun simctl ui "$PHONE" content_size extra-extra-extra-large
+          shoot zh-large-today   -tab today $zh
+          shoot zh-large-talk    -tab today -screen talk -say 我好像感冒了 $zh
+          shoot zh-large-trends  -tab trends $zh
+          shoot zh-large-body    -tab body $zh
+          xcrun simctl ui "$PHONE" content_size large
           # Hidden diagnostics screen with demo data (no Watch, no HealthKit in CI)
           diag="-tab settings -diagnostics YES"
           shoot diag-1-top        $diag
@@ -155,16 +159,14 @@ jobs:
           }
           zh='-AppleLanguages (zh-Hans)'
           shoot_watch 1-now
-          shoot_watch 2-today        -page today
-          shoot_watch 3-today-mood   -page today -scroll mood
-          shoot_watch 4-today-steps  -page today -scroll activity
-          shoot_watch 5-detail       -sheet detail
-          shoot_watch 6-breathe      -sheet breathe
-          shoot_watch 7-mood         -sheet mood
           shoot_watch zh-1-now       $zh
           shoot_watch zh-2-today     -page today $zh
-          shoot_watch zh-3-today-mood -page today -scroll mood $zh
+          shoot_watch zh-3-today-end -page today -scroll activity $zh
+          shoot_watch zh-4-detail    -sheet detail $zh
+          shoot_watch zh-5-trend     -sheet detail -scroll trend $zh
           shoot_watch zh-6-breathe   -sheet breathe $zh
+          shoot_watch zh-8-hrv       -sheet hrv $zh
+          shoot_watch zh-7-mood      -sheet mood $zh
           shoot_watch diag-1 -diagnostics YES
 
       - uses: actions/upload-artifact@v4

@@ -99,6 +99,16 @@ final class StressCoreTests: XCTestCase {
         XCTAssertNil(analysis.current)
     }
 
+    func testAnalysisTellsNoDataFromLearning() {
+        let empty = StressAnalysis.analyze(hrv: [], restingHR: [], workouts: [], now: today, calendar: calendar)
+        XCTAssertEqual(empty.status, .noData)
+
+        // The first reading ever, today: learning has begun, with no full day yet.
+        let first = HRVSample(date: calendar.startOfDay(for: today).addingTimeInterval(3600), sdnnMs: 50)
+        let started = StressAnalysis.analyze(hrv: [first], restingHR: [], workouts: [], now: today, calendar: calendar)
+        XCTAssertEqual(started.status, .collecting(days: 0, needed: 7))
+    }
+
     func testAnalysisUsesPreferredBaseline() {
         let end = calendar.startOfDay(for: today)
         let (longHistory, rhr) = history(days: 20) { _ in 80 }

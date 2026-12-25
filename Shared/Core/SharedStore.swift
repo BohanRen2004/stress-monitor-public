@@ -10,6 +10,8 @@ enum AppGroup {
 
 enum SyncKey {
     static let baselineTransfer = "baselineTransfer"
+    /// Watch to iPhone: whether the Watch sends high-stress alerts itself.
+    static let watchSendsHighStress = "watchSendsHighStress"
 }
 
 /// App Group storage shared by the Watch app and its complication.
