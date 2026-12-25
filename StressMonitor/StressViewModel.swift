@@ -33,6 +33,9 @@ final class StressViewModel {
     /// Today's average HRV and resting heart rate against the days before.
     private(set) var comparison: RecentComparison?
 
+    /// Average HRV awake on each of the last six days, for the HRV screen.
+    private(set) var recentHRV: [HRVDay] = []
+
     var daySummary: DayStressSummary? { DayStressSummary.make(scores: todayScores) }
 
     var current: StressScore? { todayScores.last }
@@ -161,6 +164,7 @@ final class StressViewModel {
             sessions: SleepAnalyzer.sleepSessions(sleep)
         ).awake
         comparison = RecentComparison.make(awake: awake, restingHR: restingHR, now: now, calendar: calendar)
+        recentHRV = HRVDay.before(now, count: 6, awake: awake, calendar: calendar)
         todayRestingHR = analysis.todayRestingHR
         baseline = analysis.baseline
         todayScores = analysis.todayScores

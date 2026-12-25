@@ -24,7 +24,7 @@ enum Screen: String, Hashable {
     // Trends
     case week, month, impact
     // Body
-    case recovery, sleep, activity, heart, bodyAge, journal
+    case recovery, hrv, sleep, activity, heart, bodyAge, journal
 }
 
 /// Where the iPhone app is.

@@ -49,7 +49,7 @@ enum DemoLaunch {
     /// Watch: which page to open, now (the default) or today.
     static var watchPage: String? { UserDefaults.standard.string(forKey: "page") }
 
-    /// Watch: a screen to open on top: detail, breathe or mood.
+    /// Watch: a screen to open on top: detail, hrv, breathe or mood.
     static var sheet: String? { UserDefaults.standard.string(forKey: "sheet") }
 
     /// Where to scroll to, in the Watch's second page (activity), its detail

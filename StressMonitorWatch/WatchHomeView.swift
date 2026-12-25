@@ -6,7 +6,7 @@ import SwiftUI
 @Observable
 final class WatchRouter {
     enum Page: Hashable { case now, today }
-    enum Route: Hashable { case detail }
+    enum Route: Hashable { case detail, hrv }
     enum Sheet: String, Identifiable {
         case breathe, mood
         var id: String { rawValue }
@@ -22,7 +22,7 @@ final class WatchRouter {
 }
 
 /// Two vertical pages, turned with the Digital Crown: "Now" is the character
-/// and one line, "Today" is a plain list (today's stress, how you feel,
+/// and one line, "Today" is a plain list (HRV, today's stress, how you feel,
 /// breathing, sleep, steps, daylight).
 struct WatchHomeView: View {
     @Environment(WatchModel.self) private var model
@@ -42,6 +42,7 @@ struct WatchHomeView: View {
             .navigationDestination(for: WatchRouter.Route.self) { route in
                 switch route {
                 case .detail: StressDetailView()
+                case .hrv: HRVPage()
                 }
             }
         }
@@ -76,6 +77,7 @@ struct WatchHomeView: View {
     private func openDemoScreen() {
         switch DemoLaunch.sheet {
         case "detail": router.path = [.detail]
+        case "hrv": router.path = [.hrv]
         case "breathe": router.sheet = .breathe
         case "mood": router.sheet = .mood
         default: break

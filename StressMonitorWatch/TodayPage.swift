@@ -11,6 +11,11 @@ struct TodayPage: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
+                    Button { router.path.append(.hrv) } label: {
+                        let hrv = model.hrvStatus(at: now)
+                        WatchRow(title: "HRV", value: hrv.short, number: hrv.milliseconds.map { "\($0)" }, opens: true)
+                    }
+                    .buttonStyle(.plain)
                     button(tr("How do you feel?"), value: lastFeeling) { router.sheet = .mood }
                     button(tr("Breathe with me"), value: breathed) { router.sheet = .breathe }
                     button(tr("Today's stress"), value: stress) { router.path.append(.detail) }
@@ -63,6 +68,8 @@ struct TodayPage: View {
 struct WatchRow: View {
     let title: String
     let value: String
+    /// Shown before the value, larger.
+    var number: String?
     var opens = false
 
     var body: some View {
@@ -70,7 +77,11 @@ struct WatchRow: View {
             HStack(spacing: 6) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).font(.body.weight(.bold))
-                    Text(value).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        if let number { Text(number).font(.title3.weight(.bold)) }
+                        Text(value).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .monospacedDigit()
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)

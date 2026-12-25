@@ -89,9 +89,12 @@ jobs:
             shoot "zh-trends-$screen" -tab trends -screen $screen $zh
           done
           shoot zh-07-body       -tab body $zh
-          for screen in recovery sleep activity heart bodyAge journal; do
+          for screen in recovery hrv sleep activity heart bodyAge journal; do
             shoot "zh-body-$screen" -tab body -screen $screen $zh
           done
+          shoot zh-body-hrv-usual -tab body -screen hrv -state calm $zh
+          shoot zh-body-hrv-stale -tab body -screen hrv -state stale $zh
+          shoot zh-body-hrv-none  -tab body -screen hrv -state nodata $zh
           shoot zh-08-settings   -tab settings $zh
           for page in 1 2 3; do
             shoot "zh-09-welcome-$page" -welcome $page $zh
@@ -155,6 +158,7 @@ jobs:
           shoot_watch zh-4-detail    -sheet detail $zh
           shoot_watch zh-5-trend     -sheet detail -scroll trend $zh
           shoot_watch zh-6-breathe   -sheet breathe $zh
+          shoot_watch zh-8-hrv       -sheet hrv $zh
           shoot_watch zh-7-mood      -sheet mood $zh
           shoot_watch diag-1 -diagnostics YES
 
