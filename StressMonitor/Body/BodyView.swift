@@ -128,9 +128,10 @@ func activityAnswer(_ strain: Double, target: ClosedRange<Double>?) -> String {
 }
 
 func bodyAgeDifference(_ estimate: BodyAgeEstimate) -> String {
-    let difference = estimate.bodyAge - Double(estimate.chronologicalAge)
-    let years = String(format: "%.1f", abs(difference))
-    if abs(difference) < 0.1 { return tr("same as your real age") }
+    // A rough estimate: whole years only, and under a year is no difference.
+    let difference = (estimate.bodyAge - Double(estimate.chronologicalAge)).rounded()
+    let years = "\(Int(abs(difference)))"
+    if difference == 0 { return tr("about the same as your real age") }
     return difference < 0 ? tr("%@ years younger", years) : tr("%@ years older", years)
 }
 
@@ -497,7 +498,7 @@ struct BodyAgeView: View {
             VStack(spacing: 0) {
                 Buddy(mood: model.bodyAge == nil ? .unsure : .rested, isLively: true).frame(width: 150, height: 150)
                 if let estimate = model.bodyAge {
-                    Headline(title: tr("Your body is %@", String(format: "%.1f", estimate.bodyAge)),
+                    Headline(title: tr("Your body is %@", "\(Int(estimate.bodyAge.rounded()))"),
                              detail: tr("You are %@: %@", "\(estimate.chronologicalAge)", bodyAgeDifference(estimate)), theme: theme)
                         .padding(.bottom, 16)
                     ForEach(Array(estimate.factors.enumerated()), id: \.element.name) { index, factor in
@@ -520,10 +521,8 @@ struct BodyAgeView: View {
     }
 
     private func effect(_ years: Double) -> String {
-        let shown = (years * 10).rounded() / 10
-        if shown == 0 { return tr("no difference") }
-        let text = String(format: "%.1f", abs(shown))
-        return shown < 0 ? tr("%@ years younger", text) : tr("%@ years older", text)
+        if abs(years) < 0.5 { return tr("hardly any difference") }
+        return years < 0 ? tr("makes you younger") : tr("makes you older")
     }
 }
 
