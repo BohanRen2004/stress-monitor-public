@@ -20,7 +20,7 @@ enum AppTab: String, CaseIterable {
 /// Every screen that opens on top of a tab.
 enum Screen: String, Hashable {
     // Today
-    case why, day, feel, feelings, breathe, measure
+    case why, day, feel, feelings, breathe, measure, talk
     // Trends
     case week, month, impact
     // Body
@@ -420,6 +420,9 @@ struct WaitingContent: View {
     let detail: String
     var button: String?
     var action: () -> Void = {}
+    /// A second choice under the button.
+    var link: String?
+    var linkAction: () -> Void = {}
     let size: CGSize
 
     var body: some View {
@@ -430,7 +433,10 @@ struct WaitingContent: View {
                 .frame(width: min(240, size.height * 0.4), height: min(240, size.height * 0.4))
             Spacer(minLength: 16)
             if let button {
-                MainButton(title: button, theme: .unsure, action: action).padding(.bottom, 24)
+                MainButton(title: button, theme: .unsure, action: action).padding(.bottom, link == nil ? 24 : 8)
+            }
+            if let link {
+                TextLink(title: link, theme: .unsure, action: linkAction).padding(.bottom, 16)
             }
         }
         .frame(minHeight: size.height)
