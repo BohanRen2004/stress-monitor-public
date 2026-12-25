@@ -1,7 +1,7 @@
 # Diagnostics mode against the Simulator's HealthKit store
 
-iOS 26.5.0 Simulator, time zone GMT, seeded at 2026-12-25T07:03:14Z.  
-Written: 19 HRV SDNN, 21 heart rate, 3 resting heart rate, 2 workout samples.  
+iOS 26.5.0 Simulator, time zone GMT, seeded at 2026-12-25T11:26:46Z.  
+Written: 20 HRV SDNN, 22 heart rate, 3 resting heart rate, 2 workout samples.  
 RMSSD type on this iOS: os too old.
 
 ## Recording
@@ -17,7 +17,7 @@ RMSSD type on this iOS: os too old.
 - ✅ permission for Workouts: Asked. HealthKit hides whether reading is allowed.
 
 ## HRV SDNN samples read back
-- ✅ 19 SDNN samples recorded, 19 written
+- ✅ 20 SDNN samples recorded, 20 written
 - ✅ 3 resting heart rate samples recorded, 3 written
 - ✅ no RMSSD sample mixed in
 - ℹ️ source: Phewy (io.github.bohanren2004.stressmonitor 1), product type iPhone18,2, OS 26.5.0, device Seed Watch / Watch / Watch8,1 / 27.0 / Apple Inc.
@@ -42,7 +42,8 @@ RMSSD type on this iOS: os too old.
 | 12-24 22:00 4 h after workout | 56 ms | backfill | 60 | 0 s | 56 | no | – | ✅ |
 | 12-25 02:00 night, heart rate after | 70 ms | backfill | 56 | 120 s | 55 | no | – | ✅ |
 | 12-25 03:30 night, heart rate before | 65 ms | backfill | 54 | -300 s | 55 | no | – | ✅ |
-| 12-25 07:01 written while recording | 61 ms | observer_foreground | 77 | 10 s | 55 | no | – | ✅ |
+| 12-25 10:00 day, no heart rate within 15 min | 45 ms | backfill | – | – | 55 | no | – | ✅ |
+| 12-25 11:25 written while recording | 61 ms | observer_foreground | 77 | 10 s | 55 | no | – | ✅ |
 
 ## Observer callbacks
 - ✅ 2 observer callbacks logged
@@ -55,13 +56,13 @@ RMSSD type on this iOS: os too old.
 - ✅ that callback finished processing within 30 s
 
 ## CSV export
-- ✅ samples.csv has 22 rows for 22 samples
+- ✅ samples.csv has 23 rows for 23 samples
 - ✅ samples.csv has 31 columns (31 expected)
 - ✅ every written SDNN sample is in the CSV with its nearest heart rate; latency empty only for backfill
 - ✅ events.csv has 2 rows for 2 callbacks
 
 ## Watch → iPhone transfer (WatchConnectivity, Simulator)
-- ℹ️ Watch side: Queued. Open Diagnostics on iPhone in a minute. (activation 2, companion installed true, reachable false, transfer: Sent 7:10:27 AM)
+- ℹ️ Watch side: iPhone app not reachable. (activation 0, companion installed false, reachable false, transfer: no completion within 120 s)
 - ℹ️ the iPhone did not receive the Watch log: NOT TESTABLE in the Simulator, real devices only
 
-**42 of 42 checks passed.**
+**43 of 43 checks passed.**
