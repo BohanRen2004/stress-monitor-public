@@ -246,7 +246,21 @@ public struct StressPatterns: Sendable, Equatable {
     /// The hour with the highest average stress on `day` (the start of a day),
     /// the earlier one on a tie. Nil without readings.
     public func peak(on day: Date) -> HourCell? {
-        cells.filter { $0.day == day }.reduce(nil) { best, cell in
+        Self.peak(in: cells.filter { $0.day == day })
+    }
+
+    /// The same for readings newer than the patterns, such as today's.
+    public static func peak(of scores: [StressScore], calendar: Calendar = .current) -> HourCell? {
+        guard let first = scores.first else { return nil }
+        let day = calendar.startOfDay(for: first.date)
+        let byHour = Dictionary(grouping: scores) { calendar.component(.hour, from: $0.date) }
+        return peak(in: byHour.sorted { $0.key < $1.key }.compactMap { hour, scores in
+            mean(scores.map { Double($0.value) }).map { HourCell(day: day, hour: hour, averageScore: $0, count: scores.count) }
+        })
+    }
+
+    private static func peak(in cells: [HourCell]) -> HourCell? {
+        cells.reduce(nil) { best, cell in
             guard let best else { return cell }
             return cell.averageScore > best.averageScore ? cell : best
         }

@@ -27,6 +27,8 @@ final class TodayHealthService: @unchecked Sendable { // HKHealthStore is thread
         HKQuantityType(.vo2Max), HKCharacteristicType(.dateOfBirth), HKCharacteristicType(.biologicalSex),
         // Exercise minutes for the daily review notification.
         HKQuantityType(.appleExerciseTime),
+        // What goes together with calmer days, and the activity screen.
+        HKQuantityType(.timeInDaylight),
         // Sleep vitals.
         HKQuantityType(.oxygenSaturation), HKQuantityType(.appleSleepingWristTemperature),
     ]
@@ -61,6 +63,44 @@ final class TodayHealthService: @unchecked Sendable { // HKHealthStore is thread
         return try await quantitySamples(type, from: start, to: end).map {
             VitalPoint(start: $0.startDate, end: $0.endDate, value: $0.quantity.doubleValue(for: unit) * scale)
         }
+    }
+
+    /// Steps, minutes in daylight and exercise minutes for every day from
+    /// `start` (a start of day) to `end`. A type that cannot be read is left
+    /// empty instead of hiding the others.
+    func dailyActivity(from start: Date, to end: Date, calendar: Calendar = .current) async -> [DailyActivity] {
+        async let steps = dailyTotals(stepType, unit: .count(), from: start, to: end)
+        async let daylight = dailyTotals(HKQuantityType(.timeInDaylight), unit: .minute(), from: start, to: end)
+        async let exercise = dailyTotals(HKQuantityType(.appleExerciseTime), unit: .minute(), from: start, to: end)
+        let totals = await (steps: steps, daylight: daylight, exercise: exercise)
+        var days: [DailyActivity] = []
+        var day = calendar.startOfDay(for: start)
+        while day <= end {
+            days.append(DailyActivity(day: day, steps: totals.steps[day], daylightMinutes: totals.daylight[day],
+                                      exerciseMinutes: totals.exercise[day]))
+            guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+            day = next
+        }
+        return days
+    }
+
+    /// The total of each day that has any, by start of day, with readings
+    /// from iPhone and Watch counted once.
+    private func dailyTotals(_ type: HKQuantityType, unit: HKUnit, from start: Date, to end: Date) async -> [Date: Double] {
+        let descriptor = HKStatisticsCollectionQueryDescriptor(
+            predicate: .quantitySample(type: type, predicate: HKQuery.predicateForSamples(withStart: start, end: end)),
+            options: .cumulativeSum,
+            anchorDate: start,
+            intervalComponents: DateComponents(day: 1)
+        )
+        guard let collection = try? await descriptor.result(for: store) else { return [:] }
+        var totals: [Date: Double] = [:]
+        collection.enumerateStatistics(from: start, to: end) { statistics, _ in
+            if let sum = statistics.sumQuantity()?.doubleValue(for: unit) {
+                totals[statistics.startDate] = sum
+            }
+        }
+        return totals
     }
 
     /// Mean of daily step totals over days that have any steps.

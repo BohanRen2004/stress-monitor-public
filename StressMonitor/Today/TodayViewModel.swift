@@ -23,6 +23,8 @@ final class TodayViewModel {
     private(set) var respiratoryRate: Double?
     /// Last sleep's vitals against earlier nights. Empty without a sleep.
     private(set) var sleepVitals: [VitalReading] = []
+    /// Steps, daylight and exercise for each of the last 60 days, today last.
+    private(set) var activity: [DailyActivity] = []
     private(set) var isDemo = false
 
     private let today = TodayHealthService()
@@ -89,6 +91,9 @@ final class TodayViewModel {
             async let oxygen = optionalPoints(.oxygenSaturation, from: start, to: now)
             async let temperature = optionalPoints(.wristTemperature, from: start, to: now)
 
+            let activityStart = calendar.date(byAdding: .day, value: -59, to: startOfToday)!
+            async let activity = today.dailyActivity(from: activityStart, to: now, calendar: calendar)
+
             let profile = today.profile(now: now)
             try await apply(
                 now: now,
@@ -100,6 +105,7 @@ final class TodayViewModel {
                 steps: steps,
                 vo2Max: vo2Max,
                 profile: profile,
+                activity: activity,
                 vitals: [.respiratoryRate: breathing, .oxygenSaturation: oxygen, .wristTemperature: temperature]
             )
             let hasNothing = try await [sleep.isEmpty, heartRate.isEmpty, hrv.isEmpty, restingHR.isEmpty].allSatisfy { $0 }
@@ -122,6 +128,7 @@ final class TodayViewModel {
         apply(now: now, sleep: demo.sleep, heartRate: demo.heartRate, hrv: demo.hrv, restingHR: demo.restingHR,
               workouts: [], steps: 8_400, vo2Max: 44,
               profile: TodayHealthService.Profile(age: 28, isFemale: false),
+              activity: TodayDemo.activity(now: now, calendar: calendar),
               vitals: TodayDemo.vitals(now: now, calendar: calendar))
         // The weekly recap counts check-ins and breathing too.
         WellbeingLog.shared.loadDemo(now: now)
@@ -140,8 +147,10 @@ final class TodayViewModel {
         steps: Double?,
         vo2Max: Double?,
         profile: TodayHealthService.Profile,
+        activity: [DailyActivity],
         vitals: [VitalKind: [VitalPoint]]
     ) {
+        self.activity = activity
         let startOfToday = calendar.startOfDay(for: now)
         let usableHRV = hrv.filter { !scorer.isAffectedByWorkout($0, workouts: workouts) }
         // Two baselines, never mixed: readings taken awake for stress, whole
