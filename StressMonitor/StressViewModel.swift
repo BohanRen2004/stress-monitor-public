@@ -59,7 +59,7 @@ final class StressViewModel {
 
     /// Reloads when the app comes back after a while, so the score is not
     /// stuck on the reading from when the app was first opened.
-    func refreshIfStale(now: Date = .now) async {
+    func refreshIfStale(now: Date = .now, olderThan age: TimeInterval = 10 * 60) async {
         guard !isDemo else { return }
         guard let loadedAt else {
             // The last load failed (for example Health was locked): try again.
@@ -69,7 +69,7 @@ final class StressViewModel {
         // Someone sent to the Health app to turn access on expects a result
         // on the way back, not ten minutes later.
         if phase == .noData { return await load() }
-        if now.timeIntervalSince(loadedAt) > 10 * 60 || !calendar.isDate(loadedAt, inSameDayAs: now) {
+        if now.timeIntervalSince(loadedAt) > age || !calendar.isDate(loadedAt, inSameDayAs: now) {
             await load()
         }
     }

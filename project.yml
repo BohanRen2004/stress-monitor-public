@@ -126,6 +126,7 @@ targets:
     sources:
       - StressMonitorWatchWidgets
       - Shared/Core
+      - Shared/Design
       - Shared/Localization
     dependencies:
       - package: StressCore
