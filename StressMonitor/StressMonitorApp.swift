@@ -119,6 +119,19 @@ struct StressMonitorApp: App {
         .tint(router.path.last == .sleep ? Theme.night.ink : Theme.plain.ink)
         .sheet(isPresented: $router.showsSettings) { SettingsView().tint(Theme.plain.ink) }
         .task { await loadAtLaunch() }
+        .task { await keepFresh() }
+    }
+
+    /// The watch measures every few minutes. While the app is open and in
+    /// front, look again every few minutes, so "measured 30 minutes ago" does
+    /// not sit there until someone pulls down.
+    @MainActor
+    private func keepFresh() async {
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(120))
+            guard !Task.isCancelled, UIApplication.shared.applicationState == .active else { continue }
+            await model.refreshIfStale(olderThan: 4 * 60)
+        }
     }
 
     /// Loads the stress score at launch whichever tab is open: this is also
