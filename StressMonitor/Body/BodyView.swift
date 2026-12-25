@@ -43,6 +43,20 @@ struct BodyView: View {
         }
     }
 
+    private func activityAnswer(_ report: DailyReport, today: DaySummary) -> String {
+        let now = stress.demoClock ?? .now
+        let strain = today.strain.value
+        let target = report.readiness?.targetStrain
+        switch activityAdvice(ActivityStanding.make(days: model.activity, today: now), strain: strain, target: target, now: now) {
+        case .enough: return tr("more than enough")
+        case .daylight: return tr("get some sun")
+        case .walk: return tr("take a walk")
+        case .fine:
+            guard let target else { return strain < 6 ? tr("not much yet") : tr("fairly active") }
+            return strain >= target.lowerBound ? tr("just right") : tr("room for more")
+        }
+    }
+
     private func loaded(_ report: DailyReport, today: DaySummary, size: CGSize) -> some View {
         let theme: Theme = today.recovery == nil ? .unsure : .rested
         let side = min(186, max(120, size.height * 0.27))
@@ -76,7 +90,7 @@ struct BodyView: View {
             RowLine(theme: theme)
             LinkRow(title: tr("Sleep"), value: today.sleepPerformance.map(sleepAnswer) ?? tr("Not measured"), theme: theme) { router.open(.sleep) }
             RowLine(theme: theme)
-            LinkRow(title: tr("Activity"), value: activityAnswer(today.strain.value, target: report.readiness?.targetStrain), theme: theme) { router.open(.activity) }
+            LinkRow(title: tr("Activity"), value: activityAnswer(report, today: today), theme: theme) { router.open(.activity) }
             RowLine(theme: theme)
             LinkRow(title: tr("Heart"), value: tr("ECG and blood pressure"), theme: theme) { router.open(.heart) }
             RowLine(theme: theme)
@@ -127,11 +141,12 @@ func sleepAnswer(_ performance: Double) -> String {
     }
 }
 
-/// Today's strain against what your recovery allows.
-func activityAnswer(_ strain: Double, target: ClosedRange<Double>?) -> String {
-    guard let target else { return strain < 6 ? tr("not much yet") : tr("fairly active") }
-    if strain > target.upperBound { return tr("more than enough") }
-    return strain >= target.lowerBound ? tr("just right") : tr("room for more")
+/// The one thing to do about activity now, for the row and for its screen, so
+/// the two never disagree.
+private func activityAdvice(_ standing: ActivityStanding, strain: Double, target: ClosedRange<Double>?, now: Date) -> ActivityStanding.Advice {
+    // Screenshots pretend it is late afternoon, too late for sun.
+    let hour = DemoLaunch.isEnabled && DemoLaunch.state == "noon" ? 12 : Calendar.current.component(.hour, from: now)
+    return standing.advice(hour: hour, isStrainAboveTarget: target.map { strain > $0.upperBound } ?? false)
 }
 
 func bodyAgeDifference(_ estimate: BodyAgeEstimate) -> String {
@@ -449,7 +464,7 @@ struct ActivityView: View {
                 let target = report.readiness?.targetStrain
                 let strain = today.strain.value
                 let standing = ActivityStanding.make(days: model.activity, today: now)
-                let advice = standing.advice(hour: hour(now), isStrainAboveTarget: target.map { strain > $0.upperBound } ?? false)
+                let advice = activityAdvice(standing, strain: strain, target: target, now: now)
                 VStack(spacing: 0) {
                     Headline(title: headline(advice, strain: strain, target: target),
                              detail: detail(advice, standing: standing, strain: strain, target: target), theme: theme)
@@ -483,11 +498,6 @@ struct ActivityView: View {
                 }
             }
         }
-    }
-
-    private func hour(_ now: Date) -> Int {
-        // Screenshots pretend it is late afternoon, too late for sun.
-        DemoLaunch.isEnabled && DemoLaunch.state == "noon" ? 12 : Calendar.current.component(.hour, from: now)
     }
 
     private func minutes(_ value: Double) -> String { tr("%@ min", "\(Int(value.rounded()))") }

@@ -6,6 +6,7 @@ import SwiftUI
 /// three answers to look further into.
 struct TrendsView: View {
     @Environment(TrendsViewModel.self) private var model
+    @Environment(StressViewModel.self) private var stress
     @Environment(TodayViewModel.self) private var today
     @Environment(AppRouter.self) private var router
     @State private var selected: Int?
@@ -107,12 +108,14 @@ struct TrendsView: View {
     }
 
     private func weekAnswer(_ patterns: StressPatterns) -> String {
-        let week = patterns.days.suffix(7)
-        guard let worst = week.filter({ $0.averageScore != nil }).max(by: { $0.averageScore! < $1.averageScore! }) else {
-            return tr("Not measured")
+        let today = patterns.days.last?.day
+        let week = patterns.days.suffix(7).compactMap { day -> (day: Date, score: Double)? in
+            let live = day.day == today ? stress.daySummary?.averageScore : nil
+            return (live ?? day.averageScore).map { (day.day, $0) }
         }
-        if worst.level == .low { return tr("relaxed all along") }
-        if worst.day == patterns.days.last?.day { return tr("tensest today") }
+        guard let worst = week.max(by: { $0.score < $1.score }) else { return tr("Not measured") }
+        if StressLevel(score: Int(worst.score.rounded())) == .low { return tr("relaxed all along") }
+        if worst.day == today { return tr("tensest today") }
         return tr("tensest on %@", worst.day.formatted(.dateTime.weekday(.abbreviated).locale(L10n.locale)))
     }
 
@@ -230,6 +233,7 @@ private struct BlockColumns: View {
 /// One character and one plain sentence per day.
 struct WeekView: View {
     @Environment(TrendsViewModel.self) private var model
+    @Environment(StressViewModel.self) private var stress
     @Environment(TodayViewModel.self) private var today
     @Environment(AppRouter.self) private var router
 
@@ -238,24 +242,31 @@ struct WeekView: View {
         DetailPage(theme: theme) {
             if let patterns = model.patterns {
                 let days = Array(patterns.days.suffix(7).reversed())
-                let measured = days.filter { $0.level != nil }
-                let calm = measured.filter { $0.level == .low }.count
+                let today = patterns.days.last?.day
+                let levels = days.compactMap { level($0, today: today) }
+                let calm = levels.filter { $0 == .low }.count
                 VStack(spacing: 0) {
-                    Headline(title: headline(calm: calm, measured: measured.count),
-                             detail: tr("Stress was low on %@ of %@ days", "\(calm)", "\(measured.count)"), theme: theme)
+                    Headline(title: headline(calm: calm, measured: levels.count),
+                             detail: tr("Stress was low on %@ of %@ days", "\(calm)", "\(levels.count)"), theme: theme)
                         .padding(.bottom, 20)
                     ForEach(days) { day in
                         Button { router.openDay(day.day) } label: {
-                            WeekRow(day: day, isToday: day.day == patterns.days.last?.day, peak: patterns.peak(on: day.day), theme: theme)
+                            WeekRow(day: day.day, isToday: day.day == today, level: level(day, today: today),
+                                    peak: (day.day == today ? StressPatterns.peak(of: stress.todayScores) : nil) ?? patterns.peak(on: day.day),
+                                    theme: theme)
                         }
                         .buttonStyle(Press())
                     }
-                    if let recap = today.report.flatMap({ WeeklyRecap.make(days: $0.days) }) {
+                    if let recap = self.today.report.flatMap({ WeeklyRecap.make(days: $0.days) }) {
                         RecapRows(recap: recap, theme: theme).padding(.top, 24)
                     }
                 }
             }
         }
+    }
+
+    private func level(_ day: StressPatterns.Day, today: Date?) -> StressLevel? {
+        day.day == today ? stress.todayLevel ?? day.level : day.level
     }
 
     private func headline(calm: Int, measured: Int) -> String {
@@ -267,19 +278,20 @@ struct WeekView: View {
 }
 
 private struct WeekRow: View {
-    let day: StressPatterns.Day
+    let day: Date
     let isToday: Bool
+    let level: StressLevel?
     let peak: StressPatterns.HourCell?
     let theme: Theme
 
     var body: some View {
         HStack(spacing: 16) {
-            Buddy(mood: day.level.map { BuddyMood($0) } ?? .unsure).frame(width: 58, height: 58)
-            Text(isToday ? tr("Today") : day.day.formatted(.dateTime.weekday(.abbreviated).locale(L10n.locale)))
+            Buddy(mood: level.map { BuddyMood($0) } ?? .unsure).frame(width: 58, height: 58)
+            Text(isToday ? tr("Today") : day.formatted(.dateTime.weekday(.abbreviated).locale(L10n.locale)))
                 .font(.body.weight(.heavy))
                 .foregroundStyle(theme.ink)
                 .frame(minWidth: 48, alignment: .leading)
-            Text(dayPeakText(level: day.level, peak: peak))
+            Text(dayPeakText(level: level, peak: peak))
                 .font(.body)
                 .foregroundStyle(theme.sub)
                 .fixedSize(horizontal: false, vertical: true)

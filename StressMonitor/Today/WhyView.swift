@@ -118,7 +118,7 @@ struct DayView: View {
         DetailPage(theme: theme) {
             VStack(spacing: 0) {
                 if let patterns = trends.patterns {
-                    DayPicker(days: patterns.days.suffix(7).map { ($0.day, $0.day == today ? todayLevel : $0.level) },
+                    DayPicker(days: patterns.days.suffix(7).map { ($0.day, $0.day == today ? model.todayLevel ?? $0.level : $0.level) },
                               today: today, selected: day, theme: theme) { picked in
                         withAnimation(.snappy) { router.day = picked }
                     }
@@ -140,10 +140,6 @@ struct DayView: View {
             guard !DemoLaunch.isEnabled, trends.phase == .idle else { return }
             await trends.load()
         }
-    }
-
-    private var todayLevel: StressLevel? {
-        model.daySummary.map { StressLevel(score: Int($0.averageScore.rounded())) }
     }
 
     private var todayHeadline: String {
