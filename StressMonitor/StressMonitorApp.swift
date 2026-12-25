@@ -107,6 +107,7 @@ struct StressMonitorApp: App {
                 case .month: MonthView()
                 case .impact: ImpactView()
                 case .recovery: RecoveryView()
+                case .hrv: HRVView()
                 case .sleep: SleepView()
                 case .activity: ActivityView()
                 case .heart: HeartView()
