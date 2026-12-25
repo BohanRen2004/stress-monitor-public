@@ -1,6 +1,6 @@
 # Diagnostics mode against the Simulator's HealthKit store
 
-iOS 26.5.0 Simulator, time zone GMT, seeded at 2026-12-25T05:42:24Z.  
+iOS 26.5.0 Simulator, time zone GMT, seeded at 2026-12-25T07:03:14Z.  
 Written: 19 HRV SDNN, 21 heart rate, 3 resting heart rate, 2 workout samples.  
 RMSSD type on this iOS: os too old.
 
@@ -42,7 +42,7 @@ RMSSD type on this iOS: os too old.
 | 12-24 22:00 4 h after workout | 56 ms | backfill | 60 | 0 s | 56 | no | – | ✅ |
 | 12-25 02:00 night, heart rate after | 70 ms | backfill | 56 | 120 s | 55 | no | – | ✅ |
 | 12-25 03:30 night, heart rate before | 65 ms | backfill | 54 | -300 s | 55 | no | – | ✅ |
-| 12-25 05:43 written while recording | 61 ms | observer_foreground | 77 | 10 s | 55 | no | – | ✅ |
+| 12-25 07:01 written while recording | 61 ms | observer_foreground | 77 | 10 s | 55 | no | – | ✅ |
 
 ## Observer callbacks
 - ✅ 2 observer callbacks logged
@@ -50,7 +50,7 @@ RMSSD type on this iOS: os too old.
 - ✅ all callbacks while the app was active (foreground test)
 - ✅ no callback failed
 - ✅ sample written while recording was picked up by the observer query: observer_foreground, 0.0 s after writing
-- ℹ️ live sample: end → callback 40.0 s, callback → processed 0.02 s (the sample was written 40 s in the past on purpose)
+- ℹ️ live sample: end → callback 40.0 s, callback → processed 0.01 s (the sample was written 40 s in the past on purpose)
 - ✅ a callback event records delivering the live sample
 - ✅ that callback finished processing within 30 s
 
@@ -61,7 +61,7 @@ RMSSD type on this iOS: os too old.
 - ✅ events.csv has 2 rows for 2 callbacks
 
 ## Watch → iPhone transfer (WatchConnectivity, Simulator)
-- ℹ️ Watch side: Queued. Open Diagnostics on iPhone in a minute. (activation 2, companion installed true, reachable true, transfer: Sent 5:50:02 AM)
+- ℹ️ Watch side: Queued. Open Diagnostics on iPhone in a minute. (activation 2, companion installed true, reachable false, transfer: Sent 7:10:27 AM)
 - ℹ️ the iPhone did not receive the Watch log: NOT TESTABLE in the Simulator, real devices only
 
 **42 of 42 checks passed.**
