@@ -435,61 +435,121 @@ extension VitalKind {
 
 // MARK: - Activity
 
+/// What to do next: some sun, a walk or a rest. The sun climbs with the
+/// minutes spent outdoors.
 struct ActivityView: View {
     @Environment(TodayViewModel.self) private var model
+    @Environment(StressViewModel.self) private var stress
 
     var body: some View {
         let theme = Theme.rested
+        let now = stress.demoClock ?? .now
         DetailPage(theme: theme) {
             if let report = model.report, let today = report.today {
                 let target = report.readiness?.targetStrain
+                let strain = today.strain.value
+                let standing = ActivityStanding.make(days: model.activity, today: now)
+                let advice = standing.advice(hour: hour(now), isStrainAboveTarget: target.map { strain > $0.upperBound } ?? false)
                 VStack(spacing: 0) {
-                    Buddy(mood: .rested, isLively: true).frame(width: 140, height: 140)
-                    Headline(title: headline(today.strain.value, target: target), detail: detail(today.strain.value, target: target), theme: theme)
-                        .padding(.bottom, 24)
-                    EndsBar(fraction: today.strain.value / 21, low: tr("Did not move"), high: tr("Gave it everything"),
+                    Headline(title: headline(advice, strain: strain, target: target),
+                             detail: detail(advice, standing: standing, strain: strain, target: target), theme: theme)
+                    if let daylight = standing.daylight {
+                        SunScene(fraction: daylight.today / max(daylight.usual ?? 0, ActivityStanding.daylightGoal), theme: theme)
+                            .padding(.top, 20)
+                        SmallPrint(text: tr("The longer you are outdoors, the higher the sun climbs."), theme: theme).padding(.top, 8)
+                    } else {
+                        Buddy(mood: .rested, isLively: true).frame(width: 150, height: 150).padding(.top, 12)
+                    }
+                    VStack(spacing: 0) {
+                        if let daylight = standing.daylight { goal(tr("Sun"), daylight, text: minutes) }
+                        goal(tr("Walking"), standing.steps, text: { tr("%@ steps", stepText($0)) }, plain: stepText)
+                        goal(tr("Exercise"), standing.exercise, text: minutes)
+                    }
+                    .padding(.top, 14)
+                    Text(tr("How hard your heart worked"))
+                        .font(.title2.weight(.heavy))
+                        .foregroundStyle(theme.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 24)
+                        .padding(.bottom, 14)
+                    EndsBar(fraction: strain / 21, low: tr("Did not move"), high: tr("Gave it everything"),
                             tint: Palette.fixed(0x3F74E3), theme: theme,
                             target: target.map { ($0.lowerBound / 21)...($0.upperBound / 21) })
                     if target != nil {
                         SmallPrint(text: tr("The pale stretch is a good amount for today."), theme: theme).padding(.top, 8)
                     }
-                    Text(tr("How hard your heart worked"))
-                        .font(.title2.weight(.heavy))
-                        .foregroundStyle(theme.ink)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, 28)
-                    ForEach(Array(today.strain.minutesInZones.enumerated()), id: \.offset) { index, minutes in
-                        if index > 0 { RowLine(theme: theme) }
-                        FactRow(title: zone(index), value: tr("%@ min", "\(Int(minutes.rounded()))"), theme: theme)
-                    }
-                    SmallPrint(text: tr("Counted from your heartbeat all day (%@ of 21). An estimate, not a medical measurement.",
-                                        String(format: "%.1f", today.strain.value)), theme: theme)
+                    SmallPrint(text: tr("Counted from your heartbeat all day. An estimate, not a medical measurement."), theme: theme)
                         .padding(.top, 16)
                 }
             }
         }
     }
 
-    private func headline(_ strain: Double, target: ClosedRange<Double>?) -> String {
-        guard let target else { return strain < 6 ? tr("You have not moved much") : tr("You have been active") }
-        if strain > target.upperBound { return tr("That is enough for today") }
-        return strain >= target.lowerBound ? tr("Just the right amount") : tr("You could move a bit more")
+    private func hour(_ now: Date) -> Int {
+        // Screenshots pretend it is late afternoon, too late for sun.
+        DemoLaunch.isEnabled && DemoLaunch.state == "noon" ? 12 : Calendar.current.component(.hour, from: now)
     }
 
-    private func detail(_ strain: Double, target: ClosedRange<Double>?) -> String? {
-        guard let target else { return nil }
-        if strain > target.upperBound { return tr("Give your body a rest now") }
-        return strain >= target.lowerBound ? tr("It fits how recovered you are") : tr("A walk would do")
+    private func minutes(_ value: Double) -> String { tr("%@ min", "\(Int(value.rounded()))") }
+
+    private func goal(_ title: String, _ amount: ActivityStanding.Amount, text: (Double) -> String,
+                      plain: (Double) -> String = { "\(Int($0.rounded()))" }) -> GoalRow {
+        GoalRow(title: title, value: text(amount.today),
+                usual: amount.fraction == nil ? nil : amount.usual.map { tr("usually %@", plain($0)) },
+                fraction: amount.fraction, tint: Palette.fixed(0x3F74E3), theme: .rested)
     }
 
-    private func zone(_ index: Int) -> String {
-        switch index {
-        case 0: tr("Very easy")
-        case 1: tr("Easy")
-        case 2: tr("Moderate")
-        case 3: tr("Hard")
-        default: tr("Very hard")
+    private func headline(_ advice: ActivityStanding.Advice, strain: Double, target: ClosedRange<Double>?) -> String {
+        switch advice {
+        case .enough: return tr("That is enough for today")
+        case .daylight: return tr("Go and get some sun")
+        case .walk: return tr("Go for a walk")
+        case .fine:
+            guard let target else { return strain < 6 ? tr("You have not moved much") : tr("You have been active") }
+            return strain >= target.lowerBound ? tr("Just the right amount") : tr("You could move a bit more")
         }
+    }
+
+    private func detail(_ advice: ActivityStanding.Advice, standing: ActivityStanding, strain: Double, target: ClosedRange<Double>?) -> String? {
+        switch advice {
+        case .enough: return tr("Give your body a rest now")
+        case .daylight:
+            let spent = Int((standing.daylight?.today ?? 0).rounded())
+            return spent < 1 ? tr("You have not been outdoors today") : tr("Only %@ minutes outdoors today", "\(spent)")
+        case .walk: return tr("You have walked much less than usual today")
+        case .fine:
+            guard let target else { return nil }
+            return strain >= target.lowerBound ? tr("It fits how recovered you are") : tr("A walk would do")
+        }
+    }
+}
+
+/// The character under an arc. The sun starts at the left end and is at the
+/// top once `fraction` reaches 1.
+private struct SunScene: View {
+    let fraction: Double
+    let theme: Theme
+
+    var body: some View {
+        GeometryReader { proxy in
+            let radius = min(proxy.size.width / 2 - 30, proxy.size.height - 40)
+            let center = CGPoint(x: proxy.size.width / 2, y: proxy.size.height - 14)
+            let angle = Double.pi * (1 - min(max(fraction, 0), 1) / 2)
+            Path { path in
+                path.addArc(center: center, radius: radius, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+            }
+            .stroke(theme.line, style: StrokeStyle(lineWidth: 6, lineCap: .round, dash: [0.1, 15]))
+            Buddy(mood: .rested, isLively: true)
+                .frame(width: 142, height: 142)
+                .position(x: center.x, y: proxy.size.height - 71)
+            ZStack {
+                Circle().fill(Palette.fixed(0xFFD98A).opacity(0.45)).frame(width: 62, height: 62)
+                Circle().fill(Palette.fixed(0xF2AE3A)).frame(width: 42, height: 42)
+            }
+            .position(x: center.x + radius * cos(angle), y: center.y - radius * sin(angle))
+        }
+        .frame(height: 224)
+        .accessibilityHidden(true)
     }
 }
 

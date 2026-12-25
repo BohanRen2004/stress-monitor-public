@@ -22,7 +22,7 @@ enum Screen: String, Hashable {
     // Today
     case why, day, feel, feelings, breathe, measure, talk
     // Trends
-    case week, month, impact
+    case week, month, months, impact
     // Body
     case recovery, hrv, sleep, activity, heart, bodyAge, journal
 }
@@ -36,8 +36,14 @@ final class AppRouter {
     }
     var path: [Screen] = DemoLaunch.isEnabled ? DemoLaunch.screen.flatMap(Screen.init(rawValue:)).map { [$0] } ?? [] : []
     var showsSettings = false
+    /// The day the day screen shows. Nil is today.
+    var day: Date? = DemoLaunch.daysAgo.flatMap { Calendar.current.date(byAdding: .day, value: -$0, to: .now) }
 
     func open(_ screen: Screen) { path.append(screen) }
+    func openDay(_ day: Date?) {
+        self.day = day
+        open(.day)
+    }
     func back() { _ = path.popLast() }
 }
 
@@ -281,6 +287,40 @@ struct Finding: View {
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 20)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// How much of something so far, next to a usual day.
+struct GoalRow: View {
+    let title: String
+    let value: String
+    /// "usually 5,600". Nil when nothing is known yet; then there is no bar.
+    let usual: String?
+    let fraction: Double?
+    let tint: Color
+    let theme: Theme
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(title).font(.body.weight(.bold)).foregroundStyle(theme.ink)
+                Spacer(minLength: 8)
+                Text(value).font(.body.weight(.bold)).foregroundStyle(theme.ink)
+                if let usual { Text(usual).font(.callout).foregroundStyle(theme.sub) }
+            }
+            .monospacedDigit()
+            if let fraction {
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(theme.line)
+                        Capsule().fill(tint).frame(width: max(12, proxy.size.width * min(max(fraction, 0), 1)))
+                    }
+                }
+                .frame(height: 12)
+            }
+        }
+        .padding(.vertical, 10)
         .accessibilityElement(children: .combine)
     }
 }

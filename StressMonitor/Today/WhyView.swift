@@ -39,7 +39,7 @@ struct WhyView: View {
                         .padding(.top, 12)
                         .padding(.bottom, 24)
                     MainButton(title: tr("Got it"), theme: theme) { router.back() }
-                    TextLink(title: tr("See the whole day"), theme: theme) { router.open(.day) }.padding(.top, 6)
+                    TextLink(title: tr("See the whole day"), theme: theme) { router.openDay(nil) }.padding(.top, 6)
                 }
             }
         } else {
@@ -100,54 +100,53 @@ struct WhyView: View {
     }
 }
 
-/// Today from midnight to midnight: one line, higher is tenser.
+/// One day from midnight to midnight: seven characters to pick the day, one
+/// line where higher is tenser, and what else happened.
 struct DayView: View {
     @Environment(StressViewModel.self) private var model
+    @Environment(TrendsViewModel.self) private var trends
+    @Environment(AppRouter.self) private var router
+
+    private var calendar: Calendar { .current }
+    private var today: Date { calendar.startOfDay(for: model.demoClock ?? .now) }
 
     var body: some View {
         let theme = Theme.plain
-        let entries = WellbeingLog.shared.moodEntries(on: model.demoClock ?? .now)
+        let day = router.day.map { calendar.startOfDay(for: $0) } ?? today
+        let isToday = day == today
+        let scores = isToday ? model.todayScores : trends.scores(on: day)
         DetailPage(theme: theme) {
             VStack(spacing: 0) {
-                Headline(title: headline, detail: tr("Measured %@ times while awake", "\(model.todayScores.count)"), theme: theme)
-                if !model.todayScores.isEmpty {
-                    DayLine(scores: model.todayScores, sleep: model.todaySleep)
-                        .frame(height: 230)
-                        .padding(.top, 28)
+                if let patterns = trends.patterns {
+                    DayPicker(days: patterns.days.suffix(7).map { ($0.day, $0.day == today ? todayLevel : $0.level) },
+                              today: today, selected: day, theme: theme) { picked in
+                        withAnimation(.snappy) { router.day = picked }
+                    }
+                    .padding(.bottom, 18)
+                }
+                Headline(title: isToday ? todayHeadline : headline(day), detail: detail(day, isToday: isToday, scores: scores), theme: theme)
+                if !scores.isEmpty {
+                    DayLine(day: day, scores: scores, sleep: isToday ? model.todaySleep : trends.sleep(on: day))
+                        .frame(height: 210)
+                        .padding(.top, 24)
                     SmallPrint(text: tr("Higher means tenser. Purple is when you slept."), theme: theme)
                         .padding(.top, 12)
-                        .padding(.bottom, 20)
-                    if let score = model.current {
-                        FactRow(title: tr("Last score"), value: tr("%@ of 100", "\(score.value)"), theme: theme)
-                        RowLine(theme: theme)
-                    }
                 }
-                if let comparison = model.comparison {
-                    if let today = comparison.todayHRV {
-                        FactRow(title: tr("Gaps between heartbeats"), value: pair(today, comparison.recentHRV),
-                                detail: tr("Today's average (HRV, ms). Higher is more relaxed."), theme: theme)
-                        RowLine(theme: theme)
-                    }
-                    if let today = comparison.todayRestingHR {
-                        FactRow(title: tr("Heartbeat at rest"), value: pair(today, comparison.recentRestingHR),
-                                detail: tr("Beats a minute. Lower is more relaxed."), theme: theme)
-                        RowLine(theme: theme)
-                    }
-                }
-                ForEach(entries.reversed()) { entry in
-                    FeelingRow(entry: entry, theme: theme)
-                }
+                DayFacts(day: day, isToday: isToday, theme: theme).padding(.top, 20)
             }
+        }
+        .task {
+            // Opened from Today, before the Trends tab has been.
+            guard !DemoLaunch.isEnabled, trends.phase == .idle else { return }
+            await trends.load()
         }
     }
 
-    private func pair(_ today: Double, _ recent: Double?) -> String {
-        let now = "\(Int(today.rounded()))"
-        guard let recent else { return now }
-        return tr("Today %@, usually %@", now, "\(Int(recent.rounded()))")
+    private var todayLevel: StressLevel? {
+        model.daySummary.map { StressLevel(score: Int($0.averageScore.rounded())) }
     }
 
-    private var headline: String {
+    private var todayHeadline: String {
         switch model.daySummary?.headline {
         case .calm: tr("A calm day so far")
         case .mixed: tr("Ups and downs today")
@@ -157,6 +156,165 @@ struct DayView: View {
         case nil: tr("Nothing measured yet")
         }
     }
+
+    private func headline(_ day: Date) -> String {
+        let name = day.formatted(.dateTime.weekday(.wide).locale(L10n.locale))
+        switch trends.patterns?.days.first(where: { $0.day == day })?.level {
+        case .low: return tr("%@ was relaxed", name)
+        case .moderate: return tr("%@ was a bit tense", name)
+        case .high: return tr("%@ was tense", name)
+        case nil: return tr("Nothing measured on %@", name)
+        }
+    }
+
+    private func detail(_ day: Date, isToday: Bool, scores: [StressScore]) -> String? {
+        if isToday { return tr("Measured %@ times while awake", "\(model.todayScores.count)") }
+        guard !scores.isEmpty else { return tr("Wear your watch while you are awake.") }
+        return dayPeakText(level: trends.patterns?.days.first { $0.day == day }?.level, peak: trends.patterns?.peak(on: day))
+    }
+}
+
+/// "Tensest around 7 in the evening", for a day that is over or under way.
+func dayPeakText(level: StressLevel?, peak: StressPatterns.HourCell?) -> String {
+    guard let peak else { return tr("Not measured while awake") }
+    if peak.level == .low { return tr("Relaxed all day") }
+    if level == .low { return tr("Mostly relaxed, less so around %@", hourName(peak.hour)) }
+    return tr("Tensest around %@", hourName(peak.hour))
+}
+
+/// The last seven days as small characters. A tap shows that day.
+private struct DayPicker: View {
+    let days: [(day: Date, level: StressLevel?)]
+    let today: Date
+    let selected: Date
+    let theme: Theme
+    let pick: (Date) -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(days, id: \.day) { item in
+                let isSelected = item.day == selected
+                Button { pick(item.day) } label: {
+                    VStack(spacing: 2) {
+                        Buddy(mood: item.level.map { BuddyMood($0) } ?? .unsure).frame(width: 38, height: 38)
+                        Text(item.day == today ? tr("Today") : item.day.formatted(.dateTime.weekday(.abbreviated).locale(L10n.locale)))
+                            .font(.footnote.weight(isSelected ? .heavy : .medium))
+                            .foregroundStyle(isSelected ? theme.ink : theme.sub)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                    .padding(.vertical, 7)
+                    .frame(maxWidth: .infinity, minHeight: 68)
+                    .background(isSelected ? theme.line : .clear, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(Press())
+                .accessibilityElement(children: .combine)
+                .accessibilityValue(item.level?.word ?? tr("Not measured"))
+                .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .padding(.horizontal, -10)
+    }
+}
+
+/// Sleep, steps, breathing, heartbeat and feelings of one day, each against
+/// what is usual. Rows without data are left out.
+private struct DayFacts: View {
+    @Environment(StressViewModel.self) private var model
+    @Environment(TrendsViewModel.self) private var trends
+    @Environment(TodayViewModel.self) private var today
+    let day: Date
+    let isToday: Bool
+    let theme: Theme
+
+    private struct Fact: Identifiable {
+        let title: String
+        let value: String
+        var detail: String?
+        var id: String { title }
+    }
+
+    var body: some View {
+        let facts = facts
+        let entries = WellbeingLog.shared.moodEntries(on: day)
+        VStack(spacing: 0) {
+            if !facts.isEmpty || !entries.isEmpty {
+                Text(isToday ? tr("Also today") : tr("Also that day"))
+                    .font(.title2.weight(.heavy))
+                    .foregroundStyle(theme.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            ForEach(facts) { fact in
+                FactRow(title: fact.title, value: fact.value, detail: fact.detail, theme: theme)
+                RowLine(theme: theme)
+            }
+            ForEach(entries.reversed()) { entry in
+                FeelingRow(entry: entry, theme: theme)
+            }
+        }
+    }
+
+    private var facts: [Fact] {
+        var facts: [Fact] = []
+        if let night = trends.night(on: day) {
+            let word = trends.usualSleep.map { usual in
+                compare(night.asleep - usual, least: 30 * 60, more: tr("longer than usual"), less: tr("shorter than usual"))
+            }
+            facts.append(Fact(title: tr("Sleep"), value: join(formatDuration(night.asleep), word)))
+        }
+        if let steps = today.activity.first(where: { $0.day == day })?.steps {
+            let usual = ActivityStanding.make(days: today.activity, today: model.demoClock ?? .now).steps.usual
+            // Today is not over, so it is not compared yet.
+            let word = isToday ? nil : usual.map { usual in
+                compare(steps - usual, least: usual * 0.2, more: tr("more than usual"), less: tr("less than usual"))
+            }
+            facts.append(Fact(title: tr("Walking"), value: join(tr("%@ steps", stepText(steps)), word)))
+        }
+        let breathing = Int((WellbeingLog.shared.breathingSeconds(on: day) / 60).rounded())
+        if breathing > 0 {
+            facts.append(Fact(title: tr("Breathing with me"), value: tr("%@ min", "\(breathing)")))
+        }
+        let numbers = heartNumbers
+        if let hrv = numbers.hrv, let usual = numbers.usualHRV {
+            facts.append(Fact(
+                title: tr("HRV"),
+                value: compare(hrv - usual, least: usual * 0.1, more: tr("higher than usual"), less: tr("lower than usual")),
+                detail: tr("%@ ms on average, usually %@. Higher is more relaxed.", "\(Int(hrv.rounded()))", "\(Int(usual.rounded()))")
+            ))
+        }
+        if let resting = numbers.resting, let usual = numbers.usualResting {
+            facts.append(Fact(
+                title: tr("Heartbeat at rest"),
+                value: compare(resting - usual, least: 3, more: tr("faster than usual"), less: tr("slower than usual")),
+                detail: tr("%@ beats a minute, usually %@", "\(Int(resting.rounded()))", "\(Int(usual.rounded()))")
+            ))
+        }
+        return facts
+    }
+
+    private var heartNumbers: (hrv: Double?, usualHRV: Double?, resting: Double?, usualResting: Double?) {
+        if isToday, let comparison = model.comparison {
+            return (comparison.todayHRV, comparison.recentHRV, comparison.todayRestingHR, comparison.recentRestingHR)
+        }
+        let summary = trends.patterns?.days.first { $0.day == day }
+        return (summary?.averageHRVMs, trends.patterns?.hrv.all, summary?.restingHR, trends.patterns?.restingHR.all)
+    }
+
+    private func compare(_ difference: Double, least: Double, more: String, less: String) -> String {
+        if abs(difference) < least { return tr("as usual") }
+        return difference > 0 ? more : less
+    }
+
+    private func join(_ amount: String, _ word: String?) -> String {
+        word.map { tr("%@, %@", amount, $0) } ?? amount
+    }
+}
+
+/// "5,600".
+func stepText(_ steps: Double) -> String {
+    Int(steps.rounded()).formatted(.number.locale(L10n.locale))
 }
 
 /// A check-in: the face, when, and the score at that moment.
@@ -179,12 +337,14 @@ struct FeelingRow: View {
 }
 
 private struct DayLine: View {
+    /// Start of the day shown.
+    let day: Date
     let scores: [StressScore]
     let sleep: [DateInterval]
 
-    private var day: ClosedRange<Date> {
+    private var hours: ClosedRange<Date> {
         let calendar = Calendar.current
-        let start = calendar.startOfDay(for: scores.first?.date ?? .now)
+        let start = calendar.startOfDay(for: day)
         // Not a fixed 24 h: DST days are 23 or 25 hours long.
         let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(24 * 3600)
         return start...end
@@ -195,8 +355,8 @@ private struct DayLine: View {
         Chart {
             ForEach(sleep, id: \.start) { interval in
                 RectangleMark(
-                    xStart: .value("Asleep", max(interval.start, day.lowerBound)),
-                    xEnd: .value("Awake", min(interval.end, day.upperBound)),
+                    xStart: .value("Asleep", max(interval.start, hours.lowerBound)),
+                    xEnd: .value("Awake", min(interval.end, hours.upperBound)),
                     yStart: .value("Low", 0),
                     yEnd: .value("High", 100)
                 )
@@ -214,7 +374,7 @@ private struct DayLine: View {
                     .foregroundStyle(score.level.solid)
             }
         }
-        .chartXScale(domain: day)
+        .chartXScale(domain: hours)
         .chartYScale(domain: 0...100)
         .chartYAxis {
             AxisMarks(position: .leading, values: [15, 55, 90]) { value in

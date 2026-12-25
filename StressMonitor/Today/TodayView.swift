@@ -98,7 +98,7 @@ struct TodayView: View {
                 MainButton(title: tr("Breathe for 1 minute"), theme: theme) { router.open(.breathe) }
             }
 
-            Button { router.open(.day) } label: { DayStrip(now: now, latest: score, isFresh: isFresh, theme: theme) }
+            Button { router.openDay(nil) } label: { DayStrip(now: now, latest: score, isFresh: isFresh, theme: theme) }
                 .buttonStyle(Press())
                 .accessibilityHint(tr("Opens today in detail"))
                 .padding(.top, 18)

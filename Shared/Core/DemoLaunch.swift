@@ -31,7 +31,8 @@ enum DemoLaunch {
     static var talkMessage: String? { isEnabled ? UserDefaults.standard.string(forKey: "say") : nil }
 
     /// Demo data in a special state: nodata (nothing in Health), stale (last
-    /// reading over 4 hours old), calm or moderate.
+    /// reading over 4 hours old), calm or moderate. `noon` makes the activity
+    /// screen think it is 12 o'clock.
     static var state: String? { UserDefaults.standard.string(forKey: "state") }
 
     /// Opens the hidden diagnostics screen straight away (`-diagnostics YES`).
@@ -49,6 +50,14 @@ enum DemoLaunch {
 
     /// A page inside diagnostics to open on top of it: raw or callbacks.
     static var diagnosticsPage: String? { UserDefaults.standard.string(forKey: "diagnosticsPage") }
+
+    /// iPhone: which day the day screen opens on, counted back from today
+    /// (`-demo YES -screen day -day 2`).
+    static var daysAgo: Int? {
+        guard isEnabled else { return nil }
+        let days = UserDefaults.standard.integer(forKey: "day")
+        return days > 0 ? days : nil
+    }
 
     /// Watch: which page to open, now (the default) or today.
     static var watchPage: String? { UserDefaults.standard.string(forKey: "page") }
