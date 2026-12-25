@@ -121,7 +121,8 @@ struct TrendsView: View {
         guard let strongest = impacts.max(by: { abs($0.difference) < abs($1.difference) }) else {
             return (tr("What affects you"), tr("not known yet"))
         }
-        return (tr("Effect of: %@", strongest.tag.title), impactText(strongest.difference))
+        let isSure = strongest.daysWith >= JournalAnalyzer.daysToBeSure
+        return (tr("Effect of: %@", strongest.tag.title), isSure ? impactText(strongest.difference) : tr("too early to say"))
     }
 }
 
@@ -409,8 +410,14 @@ struct ImpactView: View {
                 Buddy(mood: impacts.isEmpty ? .unsure : .rested, face: worst(impacts) == nil ? nil : .sad, isLively: true)
                     .frame(width: 140, height: 140)
                 if let worst = worst(impacts) {
-                    Headline(title: tr("Hits you hardest: %@", worst.tag.title),
-                             detail: tr("How recovered you are the next morning, 0 to 100"), theme: theme)
+                    if worst.daysWith >= JournalAnalyzer.daysToBeSure {
+                        Headline(title: tr("Hits you hardest: %@", worst.tag.title),
+                                 detail: tr("How recovered you are the next morning, 0 to 100"), theme: theme)
+                    } else {
+                        Headline(title: tr("Maybe it is: %@", worst.tag.title),
+                                 detail: tr("Only %@ days so far. After %@ I can be surer.", "\(worst.daysWith)", "\(JournalAnalyzer.daysToBeSure)"),
+                                 theme: theme)
+                    }
                 } else if impacts.isEmpty {
                     Headline(title: tr("I do not know yet"),
                              detail: tr("Note what you did each day. Once something has happened on %@ days and not on %@ others, I can compare.",

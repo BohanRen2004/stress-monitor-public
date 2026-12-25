@@ -20,8 +20,6 @@
 "Deep" = "深睡";
 "Demo data" = "演示数据";
 "ECG" = "心电图";
-"Estimated physiological stress from your latest HRV reading." = "根据最近一次 HRV 读数估算的生理压力。";
-"HRV %@ ms · %@" = "HRV %1$@ ms · %2$@";
 "Health data is not available on this device. Use an iPhone paired with an Apple Watch." = "此设备不支持健康数据。请使用已配对 Apple Watch 的 iPhone。";
 "Health data is not available on this device." = "此设备不支持健康数据。";
 "Heart rate" = "心率";
@@ -32,7 +30,6 @@
 "Last 14 days" = "最近 14 天";
 "Low" = "低";
 "Moderate" = "中";
-"No reading today" = "今天没有读数";
 "Not classified" = "未分类";
 "Recorded" = "记录时间";
 "Recovery" = "恢复";
@@ -44,8 +41,6 @@
 "Settings" = "设置";
 "Sinus rhythm" = "心跳节奏正常（窦性心律）";
 "Sleep" = "睡眠";
-"Stress %@ · %@" = "压力 %1$@ · %2$@";
-"Stress --" = "压力 --";
 "Stress at the time" = "当时的压力";
 "Stress" = "压力";
 "The Apple Watch app follows the language of your Apple Watch." = "Apple Watch App 使用手表本身的语言。";
@@ -599,3 +594,11 @@
 "Somewhere else right now? Call the local emergency number." = "人在别的国家或地区？请打当地的急救电话。";
 "I am fine, I put it wrong" = "我没事，说错了";
 "Back to the chat" = "回到聊天";
+"too early to say" = "还说不准";
+"Maybe it is: %@" = "可能是%@";
+"Only %@ days so far. After %@ I can be surer." = "现在只有 %1$@ 天的记录，记满 %2$@ 天我才更有把握。";
+"Measured at %@" = "%@ 测的";
+"Wear your watch and sit still" = "戴好手表，安静坐一会儿";
+"Phewy: %@" = "松松：%@";
+"My face shows how tense you are right now." = "看我的脸，就知道你现在紧不紧张。";
+"Phewy" = "松松";
