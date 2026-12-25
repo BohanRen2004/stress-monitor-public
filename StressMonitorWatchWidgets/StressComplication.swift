@@ -17,8 +17,8 @@ struct StressComplication: Widget {
                 .privacySensitive()
                 .containerBackground(Color.clear, for: .widget)
         }
-        .configurationDisplayName(tr("Stress"))
-        .description(tr("Estimated physiological stress from your latest HRV reading."))
+        .configurationDisplayName(tr("Phewy"))
+        .description(tr("My face shows how tense you are right now."))
         .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline, .accessoryCorner])
     }
 }
@@ -71,15 +71,23 @@ struct StressProvider: TimelineProvider {
 
 struct StressComplicationView: View {
     @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var renderingMode
     let entry: StressEntry
 
-    private var valueText: String { entry.snapshot.map { "\($0.value)" } ?? "--" }
-    private var gaugeValue: Double { Double(entry.snapshot?.value ?? 0) }
-    /// An old reading is still shown, but greyed out so it does not pass for "now".
-    private var isStale: Bool {
-        ReadingFreshness(readingDate: entry.snapshot?.date, now: entry.date) == .stale
+    /// An old reading does not pass for "now": the character turns grey.
+    private var fresh: StressSnapshot? {
+        guard let snapshot = entry.snapshot,
+              ReadingFreshness(readingDate: snapshot.date, now: entry.date) == .fresh else { return nil }
+        return snapshot
     }
-    private var gaugeTint: Gradient { isStale ? Gradient(colors: [.gray]) : .stress }
+
+    private var title: String { fresh?.level.headline ?? tr("Not measured") }
+
+    /// The same character as in the app. On faces that tint everything it is
+    /// drawn in one colour, so the face stays readable.
+    private var buddy: some View {
+        Buddy(mood: fresh.map { BuddyMood($0.level) } ?? .unsure, isFlat: renderingMode != .fullColor)
+    }
 
     var body: some View {
         switch family {
@@ -91,58 +99,47 @@ struct StressComplicationView: View {
     }
 
     private var circular: some View {
-        Gauge(value: gaugeValue, in: 0...100) {
-            Image(systemName: "waveform.path.ecg")
-        } currentValueLabel: {
-            Text(valueText)
-        }
-        .gaugeStyle(.accessoryCircular)
-        .tint(gaugeTint)
-        .widgetAccentable()
+        buddy
+            .padding(1)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(title)
     }
 
     private var rectangular: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Text(tr("Stress")).font(.headline).widgetAccentable()
-                Spacer()
+        HStack(spacing: 8) {
+            buddy.frame(width: 42, height: 42)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .widgetAccentable()
                 if let snapshot = entry.snapshot {
-                    Text(tr(snapshot.level.title)).foregroundStyle(isStale ? Color.secondary : snapshot.level.color)
+                    Text(tr("Measured at %@", snapshot.date.formatted(.dateTime.hour().minute())))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text(tr("Wear your watch and sit still"))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
                 }
             }
-            Text(valueText)
-                .font(.system(.title2, design: .rounded).weight(.semibold))
-                .foregroundStyle(isStale ? Color.secondary : Color.primary)
-            if let snapshot = entry.snapshot {
-                Text(tr("HRV %@ ms · %@", "\(Int(snapshot.hrvMs.rounded()))", snapshot.date.formatted(.dateTime.hour().minute())))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            } else {
-                Text(tr("No reading today")).font(.caption2).foregroundStyle(.secondary)
-            }
+            Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder
     private var inline: some View {
-        if let snapshot = entry.snapshot {
-            Text(tr("Stress %@ · %@", "\(snapshot.value)", tr(snapshot.level.title)))
-        } else {
-            Text(tr("Stress --"))
-        }
+        Text(tr("Phewy: %@", title))
     }
 
     private var corner: some View {
-        Text(valueText)
-            .font(.system(.title3, design: .rounded).weight(.semibold))
-            .widgetCurvesContent()
-            .widgetLabel {
-                Gauge(value: gaugeValue, in: 0...100) {
-                    Text(tr("Stress"))
-                }
-                .tint(gaugeTint)
-            }
+        buddy
+            .widgetLabel { Text(title) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(title)
     }
 }
 
