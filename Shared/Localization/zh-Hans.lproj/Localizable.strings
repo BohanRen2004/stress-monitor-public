@@ -167,23 +167,25 @@
 "Travel" = "出行";
 "Before next sleep" = "下次睡觉前";
 "Before last sleep" = "上次睡觉前";
-"A tap on the wrist when a new reading is high. At most every 2 hours." = "新读数偏高时轻触手腕提醒，最多每 2 小时一次。";
+"A tap on the wrist when you get tense, then about every 30 minutes while it lasts. After 3 in a row I stay quiet for up to 2 hours. Put me on your watch face and I can tell you sooner." = "一紧张就轻触手腕告诉你；一直紧张的话，大约每 30 分钟再提醒一次。连着 3 次后，我会安静一阵，最长 2 小时。把我放到表盘上，能更早告诉你。";
 "High-stress alerts" = "高压力提醒";
 "Notifications are off for Phewy. Turn them on in the Watch app on iPhone." = "松松的通知已关闭。请在 iPhone 上的 Watch App 里打开。";
-"Stress is high (%@)" = "紧张（%@）";
+"Still tense" = "还是很紧张";
+"Your body is tenser than usual. Breathe slowly with me for a minute?" = "身体比平时紧绷。跟我慢慢呼吸一分钟？";
+"You have not eased yet. Stand up, drink some water, or take a few slow breaths." = "还没缓下来。站起来走走，喝口水，或者慢慢呼吸几次。";
+"Take a proper break if you can. I will be quiet for a while now." = "方便的话，好好歇一会儿。接下来我先不打扰你。";
 "There is no stress reading from today yet. Open Phewy to update it." = "今天还没有压力读数。打开松松更新一下。";
 "Your estimated stress is %@, %@, from the HRV reading at %@. Your HRV was %@ ms against a usual %@ ms." = "你的估算压力是 %1$@（%2$@），来自 %3$@ 的 HRV 读数。HRV 为 %4$@ ms，平时是 %5$@ ms。";
-"Your latest reading is high compared with your usual level. A minute of slow breathing may help you settle." = "最新读数比你平时偏高。花一分钟慢呼吸，也许能帮你平静下来。";
 
 /* iPhone notifications (V0.10) */
 "Notifications" = "通知";
 "Each new reading" = "每次新读数";
 "Hourly summary" = "每小时压力小结";
 "Sleep summary after waking" = "睡醒后的睡眠小结";
-"Big changes in stress" = "压力明显变化";
+"Stress getting high or easing" = "压力变高或缓下来";
 "Daily review before bed" = "睡前的每日回顾";
 "Notifications are turned off for Phewy. Allow them in the iOS Settings app." = "松松的通知已被关闭。请在 iOS 的“设置”App 里允许通知。";
-"Your iPhone checks for new Apple Watch readings in the background, so notifications can arrive late. Nothing about readings is sent while you are usually asleep, and at most one reading per hour." = "iPhone 在后台检查 Apple Watch 的新读数，所以通知可能会晚到。在你平时睡觉的时段不会发读数相关的通知，读数通知每小时最多一条。";
+"Your iPhone checks for new Apple Watch readings in the background, so notifications can arrive late. Nothing about readings is sent while you are usually asleep, and at most one reading per hour. While you stay tense, a reminder comes about every 30 minutes, at most 3 in a row." = "iPhone 在后台检查 Apple Watch 的新读数，所以通知可能会晚到。在你平时睡觉的时段不会发读数相关的通知，读数通知每小时最多一条。一直紧张时，大约每 30 分钟提醒一次，连着最多 3 次。";
 "HRV %@ ms · %@ · %@" = "HRV %1$@ms · %2$@ · %3$@";
 "Your HRV is above your usual level and stress looks low. Hope you feel as relaxed as it suggests, enjoy the moment!" = "你的 HRV 表现很不错，压力状态相对轻松。希望你也正好感到轻松，好好享受现在吧！";
 "Your HRV is in your usual range and stress looks steady. Just keep going at your own pace." = "你的 HRV 处于日常水平，压力状态也比较平稳。按照自己的节奏继续就好。";
@@ -193,9 +195,7 @@
 "Your stress over the past 60 minutes was low. You're handling things well; remember to balance effort with rest." = "你过去 60 分钟的实时压力较低，状态很不错，身心压力可控。也要记得张弛有度。";
 "Your stress over the past 60 minutes was moderate, which is normal for a busy stretch. A short pause now and then helps." = "你过去 60 分钟的实时压力中等，忙碌的时候这很正常。时不时停下来歇一歇会更好。";
 "Your stress over the past 60 minutes was high. If you can, step away for a few minutes and breathe slowly." = "你过去 60 分钟的实时压力偏高。方便的话，放下手头的事几分钟，慢慢呼吸。";
-"Stress is rising · %@" = "压力上升 · %@";
 "Stress has eased · %@" = "压力回落 · %@";
-"Your HRV has dropped clearly compared with the past hour: from \"%@\" to \"%@\". Try a minute of slow breathing to give yourself some room." = "和过去一小时相比，你的 HRV 明显下降，压力状态从「%1$@」变为「%2$@」。试试花一分钟慢慢呼吸，给自己一点缓冲。";
 "Your HRV has clearly picked up: from \"%@\" to \"%@\". A reassuring change, enjoy it!" = "本次 HRV 明显回升，压力状态从「%1$@」变为「%2$@」。这是个让人安心的好变化，值得开心一下！";
 "🌙 You slept well" = "🌙 这一觉睡得不错";
 "🌙 Your sleep was fairly steady" = "🌙 这一觉睡得比较平稳";

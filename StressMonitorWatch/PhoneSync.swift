@@ -20,7 +20,15 @@ final class PhoneSync: NSObject, WCSessionDelegate, @unchecked Sendable {
         // Pick up a context that arrived while the app was not running.
         if state == .activated {
             store(session.receivedApplicationContext)
+            Task { @MainActor in self.sendAlertSetting(StressAlerts.shared.isEnabled) }
         }
+    }
+
+    /// Tells the iPhone whether the Watch sends high-stress alerts, so the
+    /// iPhone does not send the same ones. Delivered even if its app is closed.
+    func sendAlertSetting(_ enabled: Bool) {
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
+        try? WCSession.default.updateApplicationContext([SyncKey.watchSendsHighStress: enabled])
     }
 
     func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {

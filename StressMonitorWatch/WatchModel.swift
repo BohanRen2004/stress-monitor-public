@@ -178,6 +178,7 @@ final class WatchModel {
             isDemo = false
             demoClock = nil
             apply(result)
+            await StressAlerts.shared.consider(result.todayScores, now: now)
         } catch let error where error.isHealthDataLocked {
             // Background wake while the Watch is locked: keep what is shown.
         } catch {
@@ -229,8 +230,6 @@ final class WatchModel {
         case .noReadingToday: phase = .noReadingToday
         case .ready: phase = .ready
         }
-
-        if !isDemo { StressAlerts.shared.consider(result.current) }
 
         // Reloading complications spends the widget's daily budget, so only do
         // it when the reading they show has changed.

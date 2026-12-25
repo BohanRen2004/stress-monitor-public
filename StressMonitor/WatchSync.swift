@@ -43,6 +43,23 @@ final class WatchSync: NSObject, WCSessionDelegate, @unchecked Sendable {
         }
     }
 
+    /// The Watch sends high-stress alerts itself. False again once the Watch
+    /// app is gone, so that nobody is left without any.
+    var watchSendsHighStress: Bool {
+        guard WCSession.isSupported(), UserDefaults.standard.bool(forKey: SyncKey.watchSendsHighStress) else { return false }
+        let session = WCSession.default
+        return session.activationState != .activated || (session.isPaired && session.isWatchAppInstalled)
+    }
+
+    func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+        storeAlertSetting(applicationContext)
+    }
+
+    private func storeAlertSetting(_ context: [String: Any]) {
+        guard let enabled = context[SyncKey.watchSendsHighStress] as? Bool else { return }
+        UserDefaults.standard.set(enabled, forKey: SyncKey.watchSendsHighStress)
+    }
+
     func sessionWatchStateDidChange(_ session: WCSession) {
         DispatchQueue.main.async {
             guard let pending = self.pending else { return }
@@ -51,6 +68,8 @@ final class WatchSync: NSObject, WCSessionDelegate, @unchecked Sendable {
     }
 
     func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
+        // Pick up a setting that arrived while the app was not running.
+        if state == .activated { storeAlertSetting(session.receivedApplicationContext) }
         DispatchQueue.main.async {
             guard state == .activated, let pending = self.pending else { return }
             self.pending = nil

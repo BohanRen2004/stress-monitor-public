@@ -9,8 +9,8 @@ import UserNotifications
 /// stress and a review of the day. Everything is computed on the phone; there
 /// is no server and no push service.
 ///
-/// HealthKit wakes the app when the Watch's new HRV readings reach the phone
-/// (iOS delivers at most about hourly), so notifications can be late. What is
+/// HealthKit wakes the app when the Watch's new HRV readings reach the phone.
+/// iOS decides how often it really does, so notifications can be late. What is
 /// due is decided by `NotificationPlanner` in StressCore; this class fetches
 /// the Health data, writes the text and posts.
 @MainActor
@@ -33,7 +33,7 @@ final class PhoneNotifier {
             case .readings: tr("Each new reading")
             case .hourly: tr("Hourly summary")
             case .sleep: tr("Sleep summary after waking")
-            case .changes: tr("Big changes in stress")
+            case .changes: tr("Stress getting high or easing")
             case .dailyReview: tr("Daily review before bed")
             }
         }
@@ -48,6 +48,10 @@ final class PhoneNotifier {
     private let ledgerKey = "phoneNotifications.ledger"
     private let baselineKey = "phoneNotifications.baseline"
     private var evaluating: Task<Void, Never>?
+    /// A Watch that measures every 5 minutes could wake the app each time.
+    /// Looking this often is enough for alerts 30 minutes apart.
+    private static let backgroundInterval: TimeInterval = 10 * 60
+    private var lastBackgroundRun = Date.distantPast
 
     private init() {
         isEnabled = UserDefaults.standard.bool(forKey: Self.enabledKey)
@@ -60,7 +64,8 @@ final class PhoneNotifier {
             hourly: value(.hourly),
             sleep: value(.sleep),
             changes: value(.changes),
-            dailyReview: value(.dailyReview)
+            dailyReview: value(.dailyReview),
+            watchSendsHighStress: WatchSync.shared.watchSendsHighStress
         )
     }
 
@@ -71,6 +76,10 @@ final class PhoneNotifier {
             isEnabled = false
             isBlocked = false
             defaults.set(false, forKey: Self.enabledKey)
+            // Diagnostics measures the same deliveries while it is recording.
+            if !defaults.bool(forKey: DiagnosticsRecorder.recordingKey) {
+                health.stopHRVBackgroundDelivery()
+            }
             return
         }
         let granted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
@@ -90,8 +99,18 @@ final class PhoneNotifier {
     func startIfEnabled() {
         guard isEnabled, health.isAvailable, !DemoLaunch.isEnabled else { return }
         health.observeHRV {
-            await PhoneNotifier.shared.evaluate()
+            await PhoneNotifier.shared.evaluateInBackground()
         }
+        // Hourly would make alerts 30 minutes apart impossible. Asked for on
+        // every start, because switching notifications off stops it.
+        health.requestHRVBackgroundDelivery(.immediate)
+    }
+
+    private func evaluateInBackground() async {
+        let now = Date.now
+        guard now.timeIntervalSince(lastBackgroundRun) >= Self.backgroundInterval else { return }
+        lastBackgroundRun = now
+        await evaluate()
     }
 
     /// Checks again whether iOS still allows notifications, e.g. after the
@@ -198,8 +217,10 @@ final class PhoneNotifier {
             content = NotificationText.reading(score)
         case let .hourly(hourStart, averageStress, _):
             content = NotificationText.hourly(start: hourStart, averageStress: averageStress)
-        case let .change(from, to, score):
-            content = NotificationText.change(from: from, to: to, score: score)
+        case let .highStress(kind, _):
+            content = NotificationText.highStress(kind)
+        case let .eased(from, to, score):
+            content = NotificationText.eased(from: from, to: to, score: score)
         case .sleep(let sleep):
             content = NotificationText.sleep(sleep)
         case let .dailyReview(wake, averageStress, sleep):
@@ -237,7 +258,7 @@ enum NotificationText {
         content.title = title
         content.body = body
         content.threadIdentifier = thread
-        // No sound: these are for glancing at, as on StressWatch.
+        // No sound: most of these are for glancing at, as on StressWatch.
         content.interruptionLevel = level
         return content
     }
@@ -274,15 +295,14 @@ enum NotificationText {
         return make(title: title, body: body, thread: "hourly", level: .passive)
     }
 
-    static func change(from: StressLevel, to: StressLevel, score: StressScore) -> UNMutableNotificationContent {
-        if to == .high {
-            return make(
-                title: tr("Stress is rising · %@", time(score.date)),
-                body: tr("Your HRV has dropped clearly compared with the past hour: from \"%@\" to \"%@\". Try a minute of slow breathing to give yourself some room.",
-                         from.headline, to.headline),
-                thread: "change", level: .active
-            )
-        }
+    static func highStress(_ kind: HighStressAlerts.Kind) -> UNMutableNotificationContent {
+        let content = make(title: HighStressText.title(kind), body: HighStressText.body(kind), thread: "change", level: .active)
+        // The one kind that asks for something right now, so it may be heard.
+        content.sound = .default
+        return content
+    }
+
+    static func eased(from: StressLevel, to: StressLevel, score: StressScore) -> UNMutableNotificationContent {
         return make(
             title: tr("Stress has eased · %@", time(score.date)),
             body: tr("Your HRV has clearly picked up: from \"%@\" to \"%@\". A reassuring change, enjoy it!", from.headline, to.headline),
