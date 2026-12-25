@@ -368,7 +368,6 @@
 "None yet. Open the ECG app on your watch and rest a finger on the crown for 30 seconds. Needs Series 4 or later, not SE." = "还没有。打开手表上的“心电图”，手指搭在旋钮上 30 秒就行。需要 Series 4 或更新的手表，SE 不支持。";
 "Noon" = "中午";
 "Normal exercise is fine today." = "今天可以正常运动。";
-"Not bad. Get up and walk a little." = "还行，记得起来走一走";
 "Not measured" = "没测到";
 "Not measured while awake" = "醒着时没测到";
 "Not recovered yet" = "还没恢复好";
@@ -447,8 +446,6 @@
 "Why?" = "为什么？";
 "Wrong one, undo" = "点错了，撤销";
 "You are %@: %@" = "你 %1$@ 岁，身体%2$@";
-"You are a bit wound up. Take a break." = "你有点绷着了，歇一会儿吧";
-"You are doing well. Carry on." = "现在状态很好，继续保持";
 "You are relaxed" = "很轻松";
 "You are relaxed most of the day" = "你一整天都挺轻松";
 "You breathed faster than usual" = "睡着时呼吸比平时快";
@@ -682,3 +679,17 @@
 "tenser when you walk more" = "走得多时更紧张";
 "this week as usual" = "这周和平时一样";
 "usually %@" = "平时 %@";
+"Your usual" = "你平时";
+"Just met" = "刚认识";
+"I know you" = "了解你了";
+"The whole day" = "今天一整天";
+"Breathe" = "一起呼吸";
+"My feelings" = "记下感觉";
+"Feeling unwell?" = "哪里不舒服？";
+"Calmer than your usual" = "比你平时更轻松";
+"About your usual" = "和你平时差不多";
+"Tenser than your usual" = "比你平时紧张一些";
+"Much tenser than your usual" = "比你平时紧张很多";
+"carry on" = "继续保持";
+"walk a little" = "起来走走吧";
+"take a break" = "先歇一会儿";

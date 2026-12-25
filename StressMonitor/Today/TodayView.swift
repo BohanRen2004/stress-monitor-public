@@ -41,7 +41,7 @@ struct TodayView: View {
         case .collecting(let days, let needed):
             WaitingContent(title: tr("I am getting to know you"),
                            detail: tr("Day %@ of %@. Keep wearing your watch; your stress shows up here by itself.", "\(days)", "\(needed)"),
-                           size: size)
+                           progress: Double(days) / Double(max(needed, 1)), size: size)
         case .noReadingToday:
             WaitingContent(
                 title: tr("I have not seen you today"),
@@ -61,34 +61,41 @@ struct TodayView: View {
 
     private func ready(_ score: StressScore, isFresh: Bool, now: Date, size: CGSize) -> some View {
         let theme: Theme = isFresh ? .level(score.level) : .unsure
-        let side = min(276, max(160, size.height * 0.38))
+        let side = min(230, max(130, size.height * 0.27))
         return VStack(spacing: 0) {
             Headline(title: isFresh ? score.level.headline : tr("I am not sure how you are now"),
-                     size: isFresh ? 48 : 38, theme: theme)
-            VStack(spacing: 0) {
-                if isFresh { Text(advice(score.level)) }
-                HStack(spacing: 6) {
-                    Text(isFresh
-                         ? tr("Measured %@", timeAgo(score.date, now: now))
-                         : tr("Last measured %@: %@", timeAgo(score.date, now: now), score.level.headline))
-                    Button { router.open(.why) } label: {
-                        Text(tr("Why?")).fontWeight(.bold).underline().foregroundStyle(theme.ink)
-                            .padding(.vertical, 6)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(Press())
-                }
+                     size: isFresh ? 48 : 36, theme: theme)
+            if isFresh {
+                Text(tr("%@, %@", comparison(score.value), advice(score.level)))
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(theme.ink)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 4)
             }
-            .font(.body)
-            .foregroundStyle(theme.sub)
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 6)
+            StressScale(value: isFresh ? score.value : nil, usual: Self.usual, theme: theme)
+                .padding(.horizontal, 6)
+                .padding(.top, 16)
 
             Spacer(minLength: 0)
             Buddy(mood: isFresh ? BuddyMood(score.level) : .unsure, isLively: true)
                 .frame(width: side, height: side)
-            Spacer(minLength: 4)
+            Spacer(minLength: 0)
+
+            HStack(spacing: 6) {
+                Text(isFresh
+                     ? tr("Measured %@", timeAgo(score.date, now: now))
+                     : tr("Last measured %@: %@", timeAgo(score.date, now: now), score.level.headline))
+                Button { router.open(.why) } label: {
+                    Text(tr("Why?")).fontWeight(.bold).underline().foregroundStyle(theme.ink)
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(Press())
+            }
+            .font(.subheadline)
+            .foregroundStyle(theme.sub)
+            .padding(.bottom, 6)
 
             if !isFresh {
                 MainButton(title: tr("How to measure now"), theme: theme) { router.open(.measure) }
@@ -98,36 +105,60 @@ struct TodayView: View {
                 MainButton(title: tr("Breathe for 1 minute"), theme: theme) { router.open(.breathe) }
             }
 
-            Button { router.openDay(nil) } label: { DayStrip(now: now, latest: score, isFresh: isFresh, theme: theme) }
-                .buttonStyle(Press())
-                .accessibilityHint(tr("Opens today in detail"))
-                .padding(.top, 18)
+            Button { router.openDay(nil) } label: {
+                VStack(spacing: 6) {
+                    HStack {
+                        Text(tr("The whole day")).font(.body.weight(.heavy))
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.footnote.weight(.bold)).opacity(0.6)
+                    }
+                    .foregroundStyle(theme.ink)
+                    DayStrip(now: now, latest: score, isFresh: isFresh, theme: theme)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(Press())
+            .accessibilityHint(tr("Opens today in detail"))
+            .padding(.top, 16)
 
             // Side by side, or one under the other with large text.
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 32) { links(score, isFresh: isFresh, theme: theme) }
-                VStack(spacing: 0) { links(score, isFresh: isFresh, theme: theme) }
+                HStack(spacing: 12) { choices(score, isFresh: isFresh, theme: theme) }
+                VStack(spacing: 8) { choices(score, isFresh: isFresh, theme: theme) }
             }
-            .padding(.top, 6)
+            .padding(.top, 12)
+            .padding(.bottom, 8)
         }
         .frame(minHeight: size.height)
     }
 
     @ViewBuilder
-    private func links(_ score: StressScore, isFresh: Bool, theme: Theme) -> some View {
+    private func choices(_ score: StressScore, isFresh: Bool, theme: Theme) -> some View {
         if isFresh, score.level == .low {
-            TextLink(title: tr("Breathe for 1 minute"), theme: theme) { router.open(.breathe) }
+            PillButton(title: tr("Breathe"), systemImage: "wind", theme: theme) { router.open(.breathe) }
         } else {
-            TextLink(title: tr("Note how I feel"), theme: theme) { router.open(.feel) }
+            PillButton(title: tr("My feelings"), systemImage: "face.smiling", theme: theme) { router.open(.feel) }
         }
-        TextLink(title: tr("Tell me how you are"), theme: theme) { router.open(.talk) }
+        PillButton(title: tr("Feeling unwell?"), systemImage: "bubble.left", theme: theme) { router.open(.talk) }
+    }
+
+    /// The score of a reading that is exactly as usual.
+    private static let usual = Int(StressScorer.Config().scoreAtBaseline)
+
+    private func comparison(_ value: Int) -> String {
+        switch value - Self.usual {
+        case ..<(-10): tr("Calmer than your usual")
+        case ...10: tr("About your usual")
+        case ...25: tr("Tenser than your usual")
+        default: tr("Much tenser than your usual")
+        }
     }
 
     private func advice(_ level: StressLevel) -> String {
         switch level {
-        case .low: tr("You are doing well. Carry on.")
-        case .moderate: tr("Not bad. Get up and walk a little.")
-        case .high: tr("You are a bit wound up. Take a break.")
+        case .low: tr("carry on")
+        case .moderate: tr("walk a little")
+        case .high: tr("take a break")
         }
     }
 }
