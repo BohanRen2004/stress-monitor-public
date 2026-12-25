@@ -120,6 +120,13 @@ final class StressViewModel {
             // Nothing after noon: the last reading is 6.5 hours old.
             let noon = calendar.startOfDay(for: now).addingTimeInterval(12 * 3600)
             demo.hrv.removeAll { $0.date > noon }
+        case "calm", "moderate":
+            // The afternoon goes better than in the usual demo.
+            let sdnn = DemoLaunch.state == "calm" ? 54.0 : 42.0
+            let noon = calendar.startOfDay(for: now).addingTimeInterval(12 * 3600)
+            demo.hrv = demo.hrv.map { sample in
+                sample.date <= noon ? sample : HRVSample(date: sample.date, sdnnMs: sdnn, heartRate: 66 + (50 - sdnn) * 0.6)
+            }
         default: break
         }
         isDemo = true

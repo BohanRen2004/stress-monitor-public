@@ -13,6 +13,8 @@ struct ECGDetailView: View {
     /// Horizontal space per second of recording, like ECG paper.
     private let pointsPerSecond: CGFloat = 90
 
+    private let theme = Theme.rested
+
     var body: some View {
         List {
             Section {
@@ -28,7 +30,7 @@ struct ECGDetailView: View {
                     }
                 }
             } footer: {
-                Text(tr("Lead I-like trace from Apple Watch. Grid lines are 1 second apart; scroll sideways to see the whole recording."))
+                Text(tr("Swipe sideways to see the whole recording. One gap between lines is 1 second."))
             }
 
             Section {
@@ -41,18 +43,19 @@ struct ECGDetailView: View {
                 }
                 if let stressScore {
                     LabeledContent(tr("Stress at the time")) {
-                        Text("\(stressScore.value) · \(tr(stressScore.level.title))")
-                            .foregroundStyle(stressScore.level.color)
+                        Text(stressScore.level.headline)
                     }
                 } else {
-                    LabeledContent(tr("Stress at the time"), value: tr("No HRV reading within 2 hours"))
+                    LabeledContent(tr("Stress at the time"), value: tr("Not measured"))
                 }
             } footer: {
-                Text(tr("The result is the classification from Apple's ECG app; Phewy does not analyze heart rhythm. If you have symptoms or feel unwell, contact a doctor."))
+                Text(tr("The result comes from Apple's ECG app. I do not analyze your heart rhythm. If you feel unwell, see a doctor."))
             }
         }
+        .scrollContentBackground(.hidden)
+        .foregroundStyle(theme.ink)
         .navigationTitle(tr("ECG"))
-        .navigationBarTitleDisplayMode(.inline)
+        .detailBar(theme)
         .task {
             do {
                 points = try await heart.waveform(for: recording)
@@ -67,12 +70,12 @@ struct ECGDetailView: View {
         Chart(points) { point in
             LineMark(x: .value("Seconds", point.time), y: .value("µV", point.microvolts))
                 .lineStyle(StrokeStyle(lineWidth: 1.2))
-                .foregroundStyle(.red)
+                .foregroundStyle(Palette.fixed(0xF4683F))
         }
         .chartXScale(domain: 0...(points.last?.time ?? 30))
         .chartXAxis {
             AxisMarks(values: .stride(by: 1.0)) { value in
-                AxisGridLine().foregroundStyle(Color.red.opacity(0.25))
+                AxisGridLine().foregroundStyle(theme.line)
                 AxisValueLabel {
                     if let seconds = value.as(Double.self) { Text("\(Int(seconds))s") }
                 }

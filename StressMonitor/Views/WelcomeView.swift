@@ -17,57 +17,68 @@ struct WelcomeView: View {
 
     private var isLastPage: Bool { page == Self.pageCount - 1 }
 
+    private var theme: Theme {
+        switch page {
+        case 0: .tense
+        case 1: .calm
+        default: .rested
+        }
+    }
+
     var body: some View {
         VStack(spacing: 16) {
             TabView(selection: $page) {
                 WelcomePage(
-                    systemImage: "waveform.path.ecg",
-                    tint: Palette.accent,
-                    title: tr("See your stress at a glance"),
-                    message: tr("Open the app and it tells you in plain words whether your stress is high right now, and when it is time for a break.")
-                ).tag(0)
+                    title: tr("My face is your stress"),
+                    message: tr("One look and you know: am I tense, or relaxed? And when it is time for a break."),
+                    theme: .tense
+                ) {
+                    HStack(alignment: .bottom, spacing: 0) {
+                        SmallBuddy(mood: .calm, title: tr("Relaxed"), word: "", theme: .tense)
+                        Buddy(mood: .tense, isLively: true).frame(width: 170, height: 170)
+                        SmallBuddy(mood: .uneasy, title: tr("So-so"), word: "", theme: .tense)
+                    }
+                }.tag(0)
                 WelcomePage(
-                    systemImage: "applewatch",
-                    tint: Palette.sleep,
-                    title: tr("Just wear your Apple Watch"),
-                    message: tr("It measures by itself while you sit still. The app first needs about 7 days to learn what is usual for you. After that, your stress shows up on its own.")
-                ).tag(1)
+                    title: tr("Just wear your watch"),
+                    message: tr("It measures by itself while you sit still. I need about 7 days to get to know you. After that, your stress shows up on its own."),
+                    theme: .calm
+                ) {
+                    Buddy(mood: .calm, isLively: true).frame(width: 230, height: 230)
+                }.tag(1)
                 WelcomePage(
-                    systemImage: "lock.fill",
-                    tint: Palette.good,
                     title: tr("Your data stays with you"),
-                    message: tr("Next, your iPhone asks which health data the app may read. Please turn everything on: whatever is off stays empty in the app. There is no account, and nothing is uploaded.")
-                ).tag(2)
+                    message: tr("Next, your iPhone asks what I may read. Please turn everything on: what is off, I cannot see. No account, nothing is uploaded."),
+                    theme: .rested
+                ) {
+                    Buddy(mood: .rested, isLively: true).frame(width: 230, height: 230)
+                        .overlay(alignment: .bottomTrailing) {
+                            Image(systemName: "lock.fill")
+                                .font(.system(size: 54))
+                                .foregroundStyle(Theme.rested.ink)
+                                .padding(.trailing, 8)
+                                .accessibilityHidden(true)
+                        }
+                }.tag(2)
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
 
-            // The system dots mark the current page in white, which vanishes
-            // on this light background.
             HStack(spacing: 8) {
                 ForEach(0..<Self.pageCount, id: \.self) { index in
                     Capsule()
-                        .fill(index == page ? Palette.accent : Color.secondary.opacity(0.35))
+                        .fill(index == page ? theme.ink : theme.line)
                         .frame(width: index == page ? 20 : 8, height: 8)
                 }
             }
-            .animation(.snappy, value: page)
             .padding(.bottom, 8)
             .accessibilityHidden(true)
 
-            Button(action: next) {
-                Text(isLastPage ? tr("Continue") : tr("Next"))
-                    .font(.headline)
-                    // The accent is bright in dark mode, so the text turns dark there.
-                    .foregroundStyle(Palette.adaptive(light: 0xFFFFFF, dark: 0x06231F))
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(Palette.accent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .disabled(isAsking)
-            .padding(.horizontal, 24)
-            .padding(.bottom, 16)
+            MainButton(title: isLastPage ? tr("Continue") : tr("Next"), theme: theme, action: next)
+                .disabled(isAsking)
+                .padding(.bottom, 16)
         }
-        .screenBackground()
+        .background(theme.background.ignoresSafeArea())
+        .animation(.easeInOut(duration: 0.35), value: page)
     }
 
     private func next() {
@@ -85,11 +96,11 @@ struct WelcomeView: View {
     }
 }
 
-private struct WelcomePage: View {
-    let systemImage: String
-    let tint: Color
+private struct WelcomePage<Picture: View>: View {
     let title: String
     let message: String
+    let theme: Theme
+    @ViewBuilder let picture: Picture
 
     var body: some View {
         // Scrolls only when large text makes the page taller than the screen.
@@ -100,20 +111,11 @@ private struct WelcomePage: View {
     }
 
     private var content: some View {
-        VStack(spacing: 20) {
-            IconBadge(systemImage: systemImage, tint: tint, size: 112)
-                .padding(.bottom, 12)
-                .accessibilityHidden(true)
-            Text(title)
-                .font(.title.weight(.bold))
-            Text(message)
-                .font(.body)
-                .foregroundStyle(.secondary)
-                .lineSpacing(3)
+        VStack(spacing: 32) {
+            picture
+            Headline(title: title, detail: message, size: 38, theme: theme)
         }
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, 32)
+        .padding(.horizontal, 28)
         .padding(.vertical, 24)
     }
 }
