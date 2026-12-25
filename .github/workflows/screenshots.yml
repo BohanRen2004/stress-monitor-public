@@ -84,6 +84,10 @@ jobs:
           for screen in why day feel feelings breathe measure; do
             shoot "zh-today-$screen" -tab today -screen $screen $zh
           done
+          shoot zh-talk-1-start  -tab today -screen talk $zh
+          shoot zh-talk-2-sick   -tab today -screen talk -say 我一直咳嗽，好像发烧了 $zh
+          shoot zh-talk-3-heart  -tab today -screen talk -say 心跳怎么这么快 $zh
+          shoot zh-talk-4-danger -tab today -screen talk -say 我胸口很痛，喘不上气 $zh
           shoot zh-06-trends     -tab trends $zh
           for screen in week month impact; do
             shoot "zh-trends-$screen" -tab trends -screen $screen $zh
@@ -105,6 +109,7 @@ jobs:
           shoot zh-dark-calm     -tab today -state calm $zh
           shoot zh-dark-why      -tab today -screen why $zh
           shoot zh-dark-feel     -tab today -screen feel $zh
+          shoot zh-dark-talk     -tab today -screen talk -say 我好像感冒了 $zh
           shoot zh-dark-trends   -tab trends $zh
           shoot zh-dark-body     -tab body $zh
           shoot zh-dark-sleep    -tab body -screen sleep $zh
@@ -114,6 +119,7 @@ jobs:
           shoot en-01-today      -tab today
           shoot en-02-why        -tab today -screen why
           shoot en-03-breathe    -tab today -screen breathe
+          shoot en-talk-sick     -tab today -screen talk -say cough
           shoot en-04-trends     -tab trends
           shoot en-05-week       -tab trends -screen week
           shoot en-06-body       -tab body
@@ -123,6 +129,7 @@ jobs:
           # Largest standard text size
           xcrun simctl ui "$PHONE" content_size extra-extra-extra-large
           shoot zh-large-today   -tab today $zh
+          shoot zh-large-talk    -tab today -screen talk -say 我好像感冒了 $zh
           shoot zh-large-trends  -tab trends $zh
           shoot zh-large-body    -tab body $zh
           xcrun simctl ui "$PHONE" content_size large

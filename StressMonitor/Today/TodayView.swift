@@ -48,7 +48,9 @@ struct TodayView: View {
                 detail: model.todayAsleepReadings > 0
                     ? tr("So far I only measured you asleep, and that does not count as stress.")
                     : tr("Your watch measures by itself when you are awake and sit still."),
-                button: tr("How to measure now"), action: { router.open(.measure) }, size: size
+                button: tr("How to measure now"), action: { router.open(.measure) },
+                // Someone ill in bed has no reading taken awake yet.
+                link: tr("Tell me how you are"), linkAction: { router.open(.talk) }, size: size
             )
         case .ready:
             if let score = model.current {
@@ -101,13 +103,24 @@ struct TodayView: View {
                 .accessibilityHint(tr("Opens today in detail"))
                 .padding(.top, 18)
 
-            if isFresh, score.level == .low {
-                TextLink(title: tr("Breathe for 1 minute"), theme: theme) { router.open(.breathe) }.padding(.top, 6)
-            } else {
-                TextLink(title: tr("Note how I feel"), theme: theme) { router.open(.feel) }.padding(.top, 6)
+            // Side by side, or one under the other with large text.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 32) { links(score, isFresh: isFresh, theme: theme) }
+                VStack(spacing: 0) { links(score, isFresh: isFresh, theme: theme) }
             }
+            .padding(.top, 6)
         }
         .frame(minHeight: size.height)
+    }
+
+    @ViewBuilder
+    private func links(_ score: StressScore, isFresh: Bool, theme: Theme) -> some View {
+        if isFresh, score.level == .low {
+            TextLink(title: tr("Breathe for 1 minute"), theme: theme) { router.open(.breathe) }
+        } else {
+            TextLink(title: tr("Note how I feel"), theme: theme) { router.open(.feel) }
+        }
+        TextLink(title: tr("Tell me how you are"), theme: theme) { router.open(.talk) }
     }
 
     private func advice(_ level: StressLevel) -> String {

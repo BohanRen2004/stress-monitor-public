@@ -26,6 +26,10 @@ enum DemoLaunch {
         return page > 0 ? page : nil
     }
 
+    /// iPhone: a message to send as soon as the talk screen opens
+    /// (`-demo YES -screen talk -say <message>`).
+    static var talkMessage: String? { isEnabled ? UserDefaults.standard.string(forKey: "say") : nil }
+
     /// Demo data in a special state: nodata (nothing in Health), stale (last
     /// reading over 4 hours old), calm or moderate.
     static var state: String? { UserDefaults.standard.string(forKey: "state") }
