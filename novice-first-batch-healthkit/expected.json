@@ -4,8 +4,8 @@
   "deviceHardware" : "Watch8,1",
   "heartRates" : 22,
   "liveSeenVia" : "observer_foreground",
-  "liveWaitSeconds" : 0.01675999164581299,
-  "now" : "2026-12-25T11:26:46Z",
+  "liveWaitSeconds" : 0.01443791389465332,
+  "now" : "2026-12-25T12:59:06Z",
   "osVersion" : "26.5.0",
   "permissions" : {
     "HRV SDNN" : "Asked. HealthKit hides whether reading is allowed.",
@@ -19,7 +19,7 @@
     {
       "end" : "2026-12-23T02:01:00Z",
       "heartRateTimeDifference" : 120,
-      "id" : "C970FB5D-60FE-41D9-BFA2-06FBD5F12D9D",
+      "id" : "0C9B0086-F500-4FE5-8BF6-DC71DC3A6AEA",
       "label" : "night, heart rate after",
       "nearestHeartRate" : 58,
       "phase" : "history",
@@ -31,7 +31,7 @@
     {
       "end" : "2026-12-23T03:31:00Z",
       "heartRateTimeDifference" : -300,
-      "id" : "4FB652A5-7477-4FEA-8F86-848AB790F5A1",
+      "id" : "34B27116-B7E2-4A9B-B73A-083B3AFFDFC4",
       "label" : "night, heart rate before",
       "nearestHeartRate" : 56,
       "phase" : "history",
@@ -42,7 +42,7 @@
     },
     {
       "end" : "2026-12-23T10:01:00Z",
-      "id" : "D4120BF0-EE04-4950-8996-F17B1698A6CD",
+      "id" : "96CF122F-3CC1-42CE-B7B5-9CD6B82E9D07",
       "label" : "day, no heart rate within 15 min",
       "phase" : "history",
       "restingHeartRate" : 57,
@@ -53,7 +53,7 @@
     {
       "end" : "2026-12-23T14:01:00Z",
       "heartRateTimeDifference" : 150,
-      "id" : "713426E6-A842-41F5-A094-D20C65E00F60",
+      "id" : "17E2D73C-DED2-4EFF-A37E-6A0E76D60154",
       "label" : "day, two heart rates",
       "nearestHeartRate" : 75,
       "phase" : "history",
@@ -65,7 +65,7 @@
     {
       "end" : "2026-12-23T17:46:00Z",
       "heartRateTimeDifference" : 0,
-      "id" : "44AF540E-6BD9-423C-86CF-3E553426C6F9",
+      "id" : "226B4A4B-C57E-4BA0-BBD9-5FD39A84C495",
       "label" : "during workout",
       "nearestHeartRate" : 122,
       "phase" : "history",
@@ -77,7 +77,7 @@
     {
       "end" : "2026-12-23T18:31:00Z",
       "heartRateTimeDifference" : 0,
-      "id" : "C2F91E38-6A23-4229-BB72-727470D57858",
+      "id" : "FD5B87EE-2CCD-4C92-BF9F-1E7E0ABD9CC8",
       "label" : "30 min after workout",
       "minutesSinceWorkoutEnd" : 30,
       "nearestHeartRate" : 80,
@@ -90,7 +90,7 @@
     {
       "end" : "2026-12-23T20:31:00Z",
       "heartRateTimeDifference" : 0,
-      "id" : "EAEFFDE3-E69F-4BCF-8AEE-A3C0A63A364E",
+      "id" : "72060AAF-3680-40A2-B70F-1ECF4D180F55",
       "label" : "150 min after workout",
       "minutesSinceWorkoutEnd" : 150,
       "nearestHeartRate" : 65,
@@ -103,7 +103,7 @@
     {
       "end" : "2026-12-23T22:01:00Z",
       "heartRateTimeDifference" : 0,
-      "id" : "4045BBA1-8476-4680-973F-F22DCA8C27A5",
+      "id" : "B6224DE1-88AC-444A-B14D-EA1766070005",
       "label" : "4 h after workout",
       "nearestHeartRate" : 60,
       "phase" : "history",
@@ -115,7 +115,7 @@
     {
       "end" : "2026-12-24T02:01:00Z",
       "heartRateTimeDifference" : 120,
-      "id" : "4E47F75C-C5C4-4C5E-A2DB-04C149C7C41A",
+      "id" : "7A203874-1D36-4808-9EDC-8A9ACBB09357",
       "label" : "night, heart rate after",
       "nearestHeartRate" : 57,
       "phase" : "history",
@@ -127,7 +127,7 @@
     {
       "end" : "2026-12-24T03:31:00Z",
       "heartRateTimeDifference" : -300,
-      "id" : "529ABF1D-A579-484E-8C96-1B488874DEB5",
+      "id" : "0EDC69E5-556A-4F01-A0D2-1D7804606821",
       "label" : "night, heart rate before",
       "nearestHeartRate" : 55,
       "phase" : "history",
@@ -138,7 +138,7 @@
     },
     {
       "end" : "2026-12-24T10:01:00Z",
-      "id" : "7A24D7BB-8EF2-4445-8C52-6BF8A2D1DC74",
+      "id" : "782CBC71-6861-4E02-8D1E-020FE0A7DF6F",
       "label" : "day, no heart rate within 15 min",
       "phase" : "history",
       "restingHeartRate" : 56,
@@ -149,7 +149,7 @@
     {
       "end" : "2026-12-24T14:01:00Z",
       "heartRateTimeDifference" : 150,
-      "id" : "D8BE3158-589D-4023-8081-4C4828BC27A1",
+      "id" : "AF60C3DE-1F31-48F6-BC70-28DB28A1024A",
       "label" : "day, two heart rates",
       "nearestHeartRate" : 75,
       "phase" : "history",
@@ -161,7 +161,7 @@
     {
       "end" : "2026-12-24T17:46:00Z",
       "heartRateTimeDifference" : 0,
-      "id" : "2F79317E-7722-4E17-AF7A-ED1556CD522F",
+      "id" : "08EB1E39-92C3-45C2-B65C-A48C18AFA99E",
       "label" : "during workout",
       "nearestHeartRate" : 121,
       "phase" : "history",
@@ -173,7 +173,7 @@
     {
       "end" : "2026-12-24T18:31:00Z",
       "heartRateTimeDifference" : 0,
-      "id" : "3930AECC-0D66-48A9-9C4C-56AB2AFBD100",
+      "id" : "45CC3C46-246A-45DB-BD2E-AD4B3B481CFD",
       "label" : "30 min after workout",
       "minutesSinceWorkoutEnd" : 30,
       "nearestHeartRate" : 80,
@@ -186,7 +186,7 @@
     {
       "end" : "2026-12-24T20:31:00Z",
       "heartRateTimeDifference" : 0,
-      "id" : "E43C3F14-34E7-4583-A6C7-1429303D84E9",
+      "id" : "4FE34DA0-87B7-4EC2-9E1C-69CD5034B4F5",
       "label" : "150 min after workout",
       "minutesSinceWorkoutEnd" : 150,
       "nearestHeartRate" : 65,
@@ -199,7 +199,7 @@
     {
       "end" : "2026-12-24T22:01:00Z",
       "heartRateTimeDifference" : 0,
-      "id" : "039D619A-DC19-475E-AD61-34FA1DC1322F",
+      "id" : "71246AF6-DA9B-45E2-98C3-16FDE627511E",
       "label" : "4 h after workout",
       "nearestHeartRate" : 60,
       "phase" : "history",
@@ -211,7 +211,7 @@
     {
       "end" : "2026-12-25T02:01:00Z",
       "heartRateTimeDifference" : 120,
-      "id" : "EADBA490-29AB-4CC8-9A61-8BD9F631464F",
+      "id" : "F4C5C8CD-7A18-44D8-A562-04543F628129",
       "label" : "night, heart rate after",
       "nearestHeartRate" : 56,
       "phase" : "history",
@@ -223,7 +223,7 @@
     {
       "end" : "2026-12-25T03:31:00Z",
       "heartRateTimeDifference" : -300,
-      "id" : "E1EB79F4-9ECE-4CB0-B6CA-C23F55742A4C",
+      "id" : "AB991515-86E1-4870-809B-2961523F4F95",
       "label" : "night, heart rate before",
       "nearestHeartRate" : 54,
       "phase" : "history",
@@ -234,7 +234,7 @@
     },
     {
       "end" : "2026-12-25T10:01:00Z",
-      "id" : "345D430E-413C-4EC2-9AE0-3381CB0E644F",
+      "id" : "39C2AF5D-1217-43F2-808D-EC6AB9942605",
       "label" : "day, no heart rate within 15 min",
       "phase" : "history",
       "restingHeartRate" : 55,
@@ -243,14 +243,14 @@
       "workoutActive" : false
     },
     {
-      "end" : "2026-12-25T11:26:58Z",
+      "end" : "2026-12-25T12:59:16Z",
       "heartRateTimeDifference" : 10,
-      "id" : "F5A218EB-BE12-46CC-91A9-2C012E382428",
+      "id" : "E0E85AA9-DEE4-4F9D-AED1-3853A001237F",
       "label" : "written while recording",
       "nearestHeartRate" : 77,
       "phase" : "live",
       "restingHeartRate" : 55,
-      "start" : "2026-12-25T11:25:58Z",
+      "start" : "2026-12-25T12:58:16Z",
       "value" : 61,
       "workoutActive" : false
     }
