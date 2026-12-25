@@ -16,14 +16,14 @@ enum LatestStress {
     }
 }
 
-/// "Hey Siri, what's my stress in StressMonitor?"
+/// "Hey Siri, what's my stress in Phewy?"
 struct CurrentStressIntent: AppIntent {
     static let title: LocalizedStringResource = "Current stress"
     static let description = IntentDescription("Says your latest estimated stress score.")
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         guard let snapshot = LatestStress.load(), snapshot.isCurrent(at: .now) else {
-            return .result(dialog: IntentDialog(stringLiteral: tr("There is no stress reading from today yet. Open StressMonitor to update it.")))
+            return .result(dialog: IntentDialog(stringLiteral: tr("There is no stress reading from today yet. Open Phewy to update it.")))
         }
         let time = snapshot.date.formatted(.dateTime.hour().minute().locale(L10n.locale))
         let text = tr("Your estimated stress is %@, %@, from the HRV reading at %@. Your HRV was %@ ms against a usual %@ ms.",

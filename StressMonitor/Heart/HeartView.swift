@@ -2,151 +2,105 @@ import Charts
 import StressCore
 import SwiftUI
 
+/// ECG recordings from Apple's ECG app and blood pressure from a cuff. Shown
+/// as they are: this app reads no diagnosis into either.
 struct HeartView: View {
     @Environment(HeartViewModel.self) private var heart
     @Environment(StressViewModel.self) private var stress
 
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 14) {
-                    ScreenSubtitle(isDemo: heart.isDemo)
-                    BetaNotice()
-                    switch heart.phase {
-                    case .idle, .loading:
-                        ProgressView().padding(.top, 60)
-                    case .unavailable:
-                        MessageCard(title: tr("Health data unavailable"), message: tr("Health data is not available on this device."))
-                    case .failed(let message):
-                        MessageCard(title: tr("Could not read Health data"), message: message)
-                    case .loaded:
-                        ecgCard
-                        bloodPressureCard
-                    }
-                }
-                .padding(.horizontal)
-                .padding(.bottom)
-            }
-            .screenBackground()
-            .navigationTitle(tr("Heart"))
-            .refreshable { await heart.load(baseline: stress.baseline) }
-            .task {
-                #if DEBUG
-                if DemoLaunch.isEnabled {
-                    if stress.baseline == nil { stress.loadDemo() }
-                    heart.loadDemo(baseline: stress.baseline)
-                    return
-                }
-                #endif
-                if heart.phase == .idle { await heart.load(baseline: stress.baseline) }
-            }
-            #if DEBUG
-            .toolbar {
-                if !DemoLaunch.isEnabled {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button(tr("Demo data")) { heart.loadDemo(baseline: stress.baseline) }
-                    }
-                }
-            }
-            #endif
-        }
-    }
-
-    private var ecgCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: tr("ECG"), systemImage: "waveform.path.ecg.rectangle.fill", tint: Palette.heart,
-                          trailing: heart.ecgs.isEmpty ? nil : "\(heart.ecgs.count)")
-            if heart.ecgs.isEmpty {
-                Text(tr("No ECG recordings yet. Take one with the ECG app on Apple Watch Series 4 or later (not SE): hold your finger on the Digital Crown for 30 seconds."))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(heart.ecgs) { ecg in
-                    NavigationLink {
-                        ECGDetailView(recording: ecg, stressScore: heart.stressNearECG[ecg.id])
-                    } label: {
-                        ECGRow(recording: ecg, stressScore: heart.stressNearECG[ecg.id])
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-        .card()
-    }
-
-    private var bloodPressureCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: tr("Blood pressure · last 90 days"), systemImage: "heart.text.square.fill", tint: Palette.strain)
-            if let latest = heart.bloodPressure.last {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("\(Int(latest.systolic.rounded()))/\(Int(latest.diastolic.rounded()))")
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                    Text(tr("mmHg")).foregroundStyle(.secondary)
-                    Spacer()
-                    Text(latest.date.formatted(.dateTime.month().day().locale(L10n.locale)))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                BloodPressureChart(readings: heart.bloodPressure)
-            } else {
-                Text(tr("No blood pressure readings. Apple Watch does not measure blood pressure values; readings from a cuff that syncs to Apple Health (such as Omron or Withings) will appear here."))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .card()
-    }
-}
-
-/// The "experimental, no diagnosis" note at the top of the Heart tab.
-private struct BetaNotice: View {
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            IconBadge(systemImage: "flask.fill", tint: Palette.fair, size: 36)
-            VStack(alignment: .leading, spacing: 6) {
-                Pill(text: tr("Beta"), tint: Palette.fair)
-                Text(tr("Experimental. Shows ECG recordings from Apple's ECG app and blood pressure from a cuff synced to Apple Health. StressMonitor does not diagnose any heart condition."))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .card()
-    }
-}
-
-private struct ECGRow: View {
-    let recording: ECGRecording
-    let stressScore: StressScore?
+    private let theme = Theme.rested
 
     var body: some View {
-        HStack(spacing: 12) {
-            IconBadge(systemImage: "waveform.path.ecg", tint: recording.classification.color, size: 40)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(recording.classification.title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(recording.classification.color)
-                Text(recording.date.formatted(.dateTime.month().day().hour().minute().locale(L10n.locale)))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                HStack(spacing: 10) {
-                    if let bpm = recording.averageHeartRate {
-                        Label(tr("%@ bpm", "\(Int(bpm.rounded()))"), systemImage: "heart.fill")
-                            .foregroundStyle(.secondary)
-                    }
-                    if let stressScore {
-                        Label(tr("Stress %@", "\(stressScore.value)"), systemImage: "gauge.with.dots.needle.33percent")
-                            .foregroundStyle(stressScore.level.color)
-                    }
+        DetailPage(theme: theme) {
+            VStack(spacing: 0) {
+                Buddy(mood: .rested, isLively: true).frame(width: 130, height: 130)
+                switch heart.phase {
+                case .idle, .loading:
+                    Headline(title: tr("One moment"), detail: tr("Looking for your recordings"), theme: theme)
+                case .unavailable:
+                    Headline(title: tr("I need an iPhone with an Apple Watch"), detail: tr("Health data is not available on this device."), theme: theme)
+                case .failed(let message):
+                    Headline(title: tr("I could not read your health data"), detail: message, theme: theme).padding(.bottom, 20)
+                    MainButton(title: tr("Try again"), theme: theme) { Task { await heart.load(baseline: stress.baseline) } }
+                case .loaded:
+                    Headline(title: tr("Your heart records"),
+                             detail: tr("ECGs from your watch, blood pressure from your cuff"), theme: theme)
+                        .padding(.bottom, 24)
+                    section(tr("ECG"))
+                    ecgs
+                    section(tr("Blood pressure"))
+                    bloodPressure
                 }
-                .font(.caption.weight(.medium))
+                SmallPrint(text: tr("Beta. I only show the records and do not diagnose any heart condition. If you feel unwell, see a doctor."), theme: theme)
+                    .padding(.top, 24)
             }
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
         }
-        .padding(12)
-        .background(Palette.inset, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .contentShape(Rectangle())
+        .refreshable { await heart.load(baseline: stress.baseline) }
+        .task {
+            guard !DemoLaunch.isEnabled else { return }
+            if heart.phase == .idle { await heart.load(baseline: stress.baseline) }
+        }
+    }
+
+    private func section(_ title: String) -> some View {
+        Text(title)
+            .font(.title2.weight(.heavy))
+            .foregroundStyle(theme.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 12)
+    }
+
+    @ViewBuilder
+    private var ecgs: some View {
+        if heart.ecgs.isEmpty {
+            Text(tr("None yet. Open the ECG app on your watch and rest a finger on the crown for 30 seconds. Needs Series 4 or later, not SE."))
+                .font(.body)
+                .foregroundStyle(theme.sub)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 12)
+        } else {
+            ForEach(Array(heart.ecgs.enumerated()), id: \.element.id) { index, ecg in
+                if index > 0 { RowLine(theme: theme) }
+                NavigationLink {
+                    ECGDetailView(recording: ecg, stressScore: heart.stressNearECG[ecg.id])
+                } label: {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(ecg.classification.title).font(.body.weight(.bold)).foregroundStyle(ecg.classification.color)
+                            Text(ecg.date.formatted(.dateTime.month().day().hour().minute().locale(L10n.locale)))
+                                .font(.subheadline)
+                                .foregroundStyle(theme.sub)
+                        }
+                        Spacer(minLength: 8)
+                        if let bpm = ecg.averageHeartRate {
+                            Text(tr("%@ bpm", "\(Int(bpm.rounded()))")).font(.callout).foregroundStyle(theme.sub)
+                        }
+                        Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(theme.ink.opacity(0.6))
+                    }
+                    .frame(minHeight: 66)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(Press())
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var bloodPressure: some View {
+        if let latest = heart.bloodPressure.last {
+            FactRow(
+                title: "\(Int(latest.systolic.rounded())) / \(Int(latest.diastolic.rounded()))",
+                value: latest.date.formatted(.dateTime.month().day().locale(L10n.locale)),
+                detail: tr("Latest reading, mmHg. Below: the last 90 days."), theme: theme
+            )
+            BloodPressureChart(readings: heart.bloodPressure)
+        } else {
+            Text(tr("None yet. A watch cannot measure blood pressure; readings from a cuff that syncs with Apple Health show up here."))
+                .font(.body)
+                .foregroundStyle(theme.sub)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 12)
+        }
     }
 }
 
@@ -157,18 +111,16 @@ private struct BloodPressureChart: View {
         Chart {
             ForEach(readings) { reading in
                 LineMark(x: .value("Date", reading.date), y: .value("mmHg", reading.systolic),
-                         series: .value("Type", tr("Systolic")))
-                    .foregroundStyle(by: .value("Type", tr("Systolic")))
-                PointMark(x: .value("Date", reading.date), y: .value("mmHg", reading.systolic))
-                    .foregroundStyle(by: .value("Type", tr("Systolic")))
+                         series: .value("Type", tr("Upper value")))
+                    .foregroundStyle(by: .value("Type", tr("Upper value")))
+                    .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
                 LineMark(x: .value("Date", reading.date), y: .value("mmHg", reading.diastolic),
-                         series: .value("Type", tr("Diastolic")))
-                    .foregroundStyle(by: .value("Type", tr("Diastolic")))
-                PointMark(x: .value("Date", reading.date), y: .value("mmHg", reading.diastolic))
-                    .foregroundStyle(by: .value("Type", tr("Diastolic")))
+                         series: .value("Type", tr("Lower value")))
+                    .foregroundStyle(by: .value("Type", tr("Lower value")))
+                    .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
             }
         }
-        .chartForegroundStyleScale([tr("Systolic"): Palette.heart, tr("Diastolic"): Palette.strain])
+        .chartForegroundStyleScale([tr("Upper value"): Palette.fixed(0x3F74E3), tr("Lower value"): Palette.fixed(0x807CE6)])
         .chartYScale(domain: 40...180)
         .frame(height: 180)
     }

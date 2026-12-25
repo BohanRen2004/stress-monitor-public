@@ -2,11 +2,11 @@ import StressCore
 import SwiftUI
 
 extension StressLevel {
-    /// The level as a feeling, for headlines on iPhone and Watch.
-    var feeling: String {
+    /// The state as a headline.
+    var headline: String {
         switch self {
-        case .low: tr("Calm")
-        case .moderate: tr("Some stress")
+        case .low: tr("You are relaxed")
+        case .moderate: tr("A little stress")
         case .high: tr("Stress is high")
         }
     }
@@ -27,12 +27,5 @@ extension Gradient {
         .init(color: Palette.good, location: 0.3),
         .init(color: Palette.fair, location: 0.55),
         .init(color: Palette.poor, location: 0.85),
-    ])
-
-    /// Red → amber → green, matching the recovery zones (higher is better).
-    static let recovery = Gradient(stops: [
-        .init(color: Palette.poor, location: 0),
-        .init(color: Palette.fair, location: 0.45),
-        .init(color: Palette.good, location: 0.8),
     ])
 }

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Launch arguments used by the screenshot and Simulator test workflows, for
-/// example `-demo YES -tab today -scroll sleep`. Only read in DEBUG builds.
+/// example `-demo YES -tab body -screen sleep`. Only read in DEBUG builds.
 enum DemoLaunch {
     static var isEnabled: Bool {
         #if DEBUG
@@ -11,8 +11,13 @@ enum DemoLaunch {
         #endif
     }
 
-    /// Which iPhone tab to open: today, stress, trends, heart or settings.
+    /// Which iPhone tab to open: today, trends or body. `settings` opens the
+    /// settings on their own, without the tabs.
     static var tab: String? { UserDefaults.standard.string(forKey: "tab") }
+
+    /// iPhone: a screen to open on top of the tab, by its `Screen` name
+    /// (`-demo YES -tab body -screen sleep`).
+    static var screen: String? { UserDefaults.standard.string(forKey: "screen") }
 
     /// Shows a page of the first-launch introduction, 1 to 3 (`-demo YES -welcome 1`).
     static var welcomePage: Int? {
@@ -21,8 +26,8 @@ enum DemoLaunch {
         return page > 0 ? page : nil
     }
 
-    /// Demo data in a special state: nodata (nothing in Health) or stale (last
-    /// reading over 4 hours old).
+    /// Demo data in a special state: nodata (nothing in Health), stale (last
+    /// reading over 4 hours old), calm or moderate.
     static var state: String? { UserDefaults.standard.string(forKey: "state") }
 
     /// Opens the hidden diagnostics screen straight away (`-diagnostics YES`).
@@ -44,12 +49,11 @@ enum DemoLaunch {
     /// Watch: which page to open, now (the default) or today.
     static var watchPage: String? { UserDefaults.standard.string(forKey: "page") }
 
-    /// A screen to open on top. Watch: detail, breathe or mood. iPhone Stress tab: breathe.
-    /// Trends tab: days, which opens the last 7 days.
+    /// Watch: a screen to open on top: detail, breathe or mood.
     static var sheet: String? { UserDefaults.standard.string(forKey: "sheet") }
 
-    /// A card to scroll to. Today tab: readiness, recovery, sleep, vitals, strain, bodyAge or trends.
-    /// Stress tab: summary, trend or reading. Trends tab: days, hours, levels or heart. Watch today page: sleep, mood, breathe or activity.
+    /// Where to scroll to, in the Watch's second page (activity), its detail
+    /// screen (trend) and the diagnostics screens.
     static var scrollTarget: String? { UserDefaults.standard.string(forKey: "scroll") }
 
     /// iPhone Simulator test: writes known samples into Health, records them

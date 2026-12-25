@@ -8,9 +8,10 @@ struct MoodPicker: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 6) {
+            VStack(spacing: 2) {
                 Text(tr("How do you feel?"))
-                    .font(.headline)
+                    .font(.system(size: 20, weight: .heavy))
+                    .padding(.bottom, 4)
                 ForEach(Array(Mood.allCases.reversed())) { mood in
                     Button {
                         // Only a current score is worth comparing with the feeling.
@@ -21,15 +22,14 @@ struct MoodPicker: View {
                         Haptics.success()
                         dismiss()
                     } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: mood.systemImage)
-                                .foregroundStyle(mood.tint)
-                                .frame(width: 24)
-                            Text(mood.title)
-                            Spacer()
+                        HStack(spacing: 14) {
+                            Buddy(mood: BuddyMood(mood)).frame(width: 46, height: 46)
+                            Text(mood.title).font(.system(.title3).weight(.heavy))
+                            Spacer(minLength: 0)
                         }
+                        .contentShape(Rectangle())
                     }
-                    .tint(mood.tint)
+                    .buttonStyle(.plain)
                 }
             }
         }

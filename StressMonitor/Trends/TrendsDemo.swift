@@ -36,6 +36,14 @@ enum TrendsDemo {
                 } else {
                     factor = hour >= 10 ? 1.12 : 1.0
                 }
+                // Today matches the Today tab: calm early, tense in the afternoon.
+                if offset == 0 {
+                    factor = switch hour {
+                    case ..<11: 1.12
+                    case 11...13: 0.9
+                    default: 0.6
+                    }
+                }
                 if earlier { factor *= 0.93 }
                 let sdnn = 50 * factor * exp(random.next(in: -0.22...0.22))
                 let date = day.addingTimeInterval(Double(hour) * 3600 + 20 * 60)

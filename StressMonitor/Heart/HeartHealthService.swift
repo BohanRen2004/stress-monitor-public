@@ -33,9 +33,8 @@ enum ECGClassification: Equatable {
 
     var color: Color {
         switch self {
-        case .sinusRhythm: Palette.good
         case .atrialFibrillation: Palette.poor
-        case .inconclusive, .notClassified: .secondary
+        case .sinusRhythm, .inconclusive, .notClassified: Theme.rested.ink
         }
     }
 }

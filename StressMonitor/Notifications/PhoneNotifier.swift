@@ -243,7 +243,7 @@ enum NotificationText {
     }
 
     static func reading(_ score: StressScore) -> UNMutableNotificationContent {
-        let title = tr("HRV %@ ms · %@ · %@", "\(Int(score.hrvMs.rounded()))", score.level.feeling, time(score.date))
+        let title = tr("HRV %@ ms · %@ · %@", "\(Int(score.hrvMs.rounded()))", score.level.headline, time(score.date))
         let body: String
         switch score.level {
         case .low where score.hrvChangeFromBaseline >= 0.1:
@@ -261,7 +261,7 @@ enum NotificationText {
     static func hourly(start: Date, averageStress: Int) -> UNMutableNotificationContent {
         let level = StressLevel(score: averageStress)
         let end = start.addingTimeInterval(59 * 60)
-        let title = tr("%@ · %@–%@", level.feeling, time(start), time(end))
+        let title = tr("%@ · %@–%@", level.headline, time(start), time(end))
         let body: String
         switch level {
         case .low:
@@ -279,13 +279,13 @@ enum NotificationText {
             return make(
                 title: tr("Stress is rising · %@", time(score.date)),
                 body: tr("Your HRV has dropped clearly compared with the past hour: from \"%@\" to \"%@\". Try a minute of slow breathing to give yourself some room.",
-                         from.feeling, to.feeling),
+                         from.headline, to.headline),
                 thread: "change", level: .active
             )
         }
         return make(
             title: tr("Stress has eased · %@", time(score.date)),
-            body: tr("Your HRV has clearly picked up: from \"%@\" to \"%@\". A reassuring change, enjoy it!", from.feeling, to.feeling),
+            body: tr("Your HRV has clearly picked up: from \"%@\" to \"%@\". A reassuring change, enjoy it!", from.headline, to.headline),
             thread: "change", level: .active
         )
     }
@@ -328,7 +328,7 @@ enum NotificationText {
             case .moderate: emoji = "🙂"
             case .high: emoji = "😮‍💨"
             }
-            lines.append(emoji + " " + tr("Overall · %@", level.feeling))
+            lines.append(emoji + " " + tr("Overall · %@", level.headline))
         }
         if let sleep {
             lines.append("😴 " + tr("Slept %@", duration(sleep.asleep)))
