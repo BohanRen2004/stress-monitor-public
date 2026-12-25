@@ -107,6 +107,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         WKApplication: true
+        # Lets the breathing exercise go on while the wrist is down.
+        WKBackgroundModes: [mindfulness]
         WKCompanionAppBundleIdentifier: $(APP_BUNDLE_ID)
         AppGroupID: $(APP_GROUP_ID)
         NSHealthShareUsageDescription: "Phewy reads your heart rate variability, heart rate, resting heart rate, workouts and sleep to estimate physiological stress compared with your own baseline, and your steps and time in daylight for today's overview. Your data stays on your devices."

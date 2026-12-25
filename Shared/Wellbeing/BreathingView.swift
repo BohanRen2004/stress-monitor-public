@@ -10,6 +10,10 @@ import UIKit
 /// (breathe in) and shrinks for 6 (breathe out), with a tap on the wrist at
 /// each turn so it works with eyes closed. Slow breathing like this tends to
 /// calm the body; it is a relaxation exercise, not a treatment.
+///
+/// Words and size come from the time since the start, inside a `TimelineView`.
+/// When the wrist goes down, watchOS keeps showing the app but redraws nothing
+/// else, so counting along would leave "Breathe out" on screen for good.
 struct BreathingView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -21,22 +25,22 @@ struct BreathingView: View {
     }
 
     @State private var stage: Stage = .ready
-    @State private var isInhaling = true
-    /// Full size before the start, so the character greets at its best.
-    @State private var scale: CGFloat = 0.8
     @State private var started = Date.now
+    #if os(watchOS)
+    /// Keeps the exercise and its taps going while the wrist is down.
+    @State private var session: WKExtendedRuntimeSession?
+    #endif
 
-    private let inhale: Double = 4
-    private let exhale: Double = 6
+    private static let restingScale: CGFloat = 0.8
 
     private var isRunning: Bool {
         if case .running = stage { return true }
         return false
     }
 
-    private var minutes: Int {
-        if case .running(let minutes) = stage { return minutes }
-        return 0
+    private var pace: BreathingPace {
+        if case .running(let minutes) = stage { return BreathingPace(duration: Double(minutes) * 60) }
+        return BreathingPace(duration: 0)
     }
 
     var body: some View {
@@ -53,7 +57,7 @@ struct BreathingView: View {
     private var page: some View {
         let theme = Theme.calm
         return VStack(spacing: 0) {
-            Headline(title: title, size: 44, theme: theme)
+            ticking { Headline(title: title(at: $0), size: 44, theme: theme) }
             subtitle.font(.body).foregroundStyle(theme.sub).multilineTextAlignment(.center).padding(.top, 8)
             Spacer(minLength: 0)
             character.frame(maxWidth: 340, maxHeight: 340)
@@ -77,7 +81,7 @@ struct BreathingView: View {
             Button(action: toggle) { character.frame(maxWidth: 130, maxHeight: 130) }
                 .buttonStyle(.plain)
                 .accessibilityLabel(action)
-            Text(title)
+            ticking { Text(title(at: $0)) }
                 .font(.system(size: 24, weight: .heavy))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
@@ -88,15 +92,36 @@ struct BreathingView: View {
     #endif
 
     private var character: some View {
-        Buddy(mood: .calm)
-            .scaleEffect(reduceMotion ? 0.8 : scale, anchor: UnitPoint(x: 0.5, y: 0.9))
+        ticking { elapsed in
+            Buddy(mood: .calm)
+                .scaleEffect(scale(at: elapsed), anchor: UnitPoint(x: 0.5, y: 0.9))
+        }
     }
 
-    private var title: String {
+    /// Redraws with the seconds since the start: smoothly while the screen is
+    /// on, once a second while it is dimmed. Nil means not running, or redrawn
+    /// too rarely to say which way to breathe.
+    private func ticking<Content: View>(@ViewBuilder content: @escaping (TimeInterval?) -> Content) -> some View {
+        TimelineView(BreathingSchedule(started: started, isRunning: isRunning)) { context in
+            content(isRunning && context.cadence != .minutes ? max(0, context.date.timeIntervalSince(started)) : nil)
+        }
+    }
+
+    private func scale(at elapsed: TimeInterval?) -> CGFloat {
+        guard let elapsed, !reduceMotion else { return Self.restingScale }
+        let breath = CGFloat(0.62 + 0.38 * pace.fullness(at: elapsed))
+        // Eases from the resting size into the first breath.
+        let blend = CGFloat(min(1, elapsed / 0.5))
+        return Self.restingScale + (breath - Self.restingScale) * blend
+    }
+
+    private func title(at elapsed: TimeInterval?) -> String {
         switch stage {
-        case .ready: tr("Breathe with me")
-        case .running: isInhaling ? tr("Breathe in") : tr("Breathe out")
-        case .done: tr("Well done")
+        case .ready: return tr("Breathe with me")
+        case .running:
+            guard let elapsed else { return tr("Breathe with me") }
+            return pace.phase(at: elapsed) == .inhale ? tr("Breathe in") : tr("Breathe out")
+        case .done: return tr("Well done")
         }
     }
 
@@ -109,10 +134,12 @@ struct BreathingView: View {
             #else
             Text(tr("In when I grow, out when I shrink"))
             #endif
-        case .running(let minutes):
-            TimelineView(.periodic(from: started, by: 1)) { context in
-                let left = Double(minutes) * 60 - context.date.timeIntervalSince(started)
-                Text(tr("%@ seconds left", "\(max(0, Int(left.rounded())))")).monospacedDigit()
+        case .running:
+            ticking { elapsed in
+                // Invisible rather than gone, so nothing jumps.
+                Text(tr("%@ seconds left", "\(Int(pace.secondsLeft(at: elapsed ?? 0).rounded(.up)))"))
+                    .monospacedDigit()
+                    .opacity(elapsed == nil ? 0 : 1)
             }
         case .done(let seconds):
             Text(seconds < 60
@@ -135,39 +162,51 @@ struct BreathingView: View {
 
     private func start(minutes: Int) {
         started = .now
-        isInhaling = true
         stage = .running(minutes: minutes)
+        #if os(watchOS)
+        // One session per exercise; it can only start while the app is active,
+        // which it is right after a tap.
+        session?.invalidate()
+        session = WKExtendedRuntimeSession()
+        session?.start()
+        #endif
     }
 
+    /// Taps at each turn, then ends the exercise. Every wait aims at a moment
+    /// on the clock, so a late wake-up is never passed on to the next breath.
     private func run() async {
-        guard isRunning else {
-            withAnimation(.easeInOut(duration: 0.6)) { scale = 0.8 }
-            return
+        guard isRunning else { return }
+        let pace = pace
+        var elapsed: TimeInterval = 0
+        while let turn = pace.nextTurn(from: elapsed) {
+            guard await wait(until: turn.time) else { return }
+            // Woken much too late: this turn is over, go on with the next one.
+            if Date.now.timeIntervalSince(started) - turn.time < 1 {
+                if turn.phase == .inhale { Haptics.inhale() } else { Haptics.exhale() }
+            }
+            elapsed = max(turn.time + 0.01, Date.now.timeIntervalSince(started))
         }
-        withAnimation(.easeOut(duration: 0.3)) { scale = 0.62 }
-        try? await Task.sleep(for: .milliseconds(300))
-        let end = started.addingTimeInterval(Double(minutes) * 60)
-        while Date.now < end, !Task.isCancelled {
-            Haptics.inhale()
-            withAnimation(.easeInOut(duration: 0.4)) { isInhaling = true }
-            withAnimation(.easeInOut(duration: inhale)) { scale = 1 }
-            try? await Task.sleep(for: .seconds(inhale))
-            guard !Task.isCancelled else { return }
-            Haptics.exhale()
-            withAnimation(.easeInOut(duration: 0.4)) { isInhaling = false }
-            withAnimation(.easeInOut(duration: exhale)) { scale = 0.62 }
-            try? await Task.sleep(for: .seconds(exhale))
-        }
-        guard !Task.isCancelled else { return }
+        guard await wait(until: pace.duration) else { return }
         Haptics.success()
         finish()
     }
 
+    /// False when the exercise was ended meanwhile.
+    private func wait(until time: TimeInterval) async -> Bool {
+        let seconds = time - Date.now.timeIntervalSince(started)
+        if seconds > 0 { try? await Task.sleep(for: .seconds(seconds)) }
+        return !Task.isCancelled
+    }
+
     private func finish() {
         guard isRunning else { return }
-        let seconds = min(Date.now.timeIntervalSince(started), Double(minutes) * 60)
+        let seconds = min(max(0, Date.now.timeIntervalSince(started)), pace.duration)
         WellbeingLog.shared.logBreathing(seconds: seconds)
-        stage = .done(seconds: seconds)
+        withAnimation(.easeInOut(duration: 0.6)) { stage = .done(seconds: seconds) }
+        #if os(watchOS)
+        session?.invalidate()
+        session = nil
+        #endif
     }
 
     private func log() {
@@ -176,6 +215,18 @@ struct BreathingView: View {
         #if os(iOS)
         UIApplication.shared.isIdleTimerDisabled = false
         #endif
+    }
+}
+
+/// Thirty redraws a second while someone is looking, one a second while the
+/// Watch is dimmed, and none that matter before and after the exercise.
+private struct BreathingSchedule: TimelineSchedule {
+    let started: Date
+    let isRunning: Bool
+
+    func entries(from startDate: Date, mode: TimelineScheduleMode) -> PeriodicTimelineSchedule.Entries {
+        let step: TimeInterval = !isRunning ? 3600 : mode == .lowFrequency ? 1 : 1.0 / 30
+        return PeriodicTimelineSchedule(from: started, by: step).entries(from: startDate, mode: mode)
     }
 }
 
