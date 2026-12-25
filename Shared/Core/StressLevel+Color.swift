@@ -6,8 +6,8 @@ extension StressLevel {
     var headline: String {
         switch self {
         case .low: tr("You are relaxed")
-        case .moderate: tr("A little stress")
-        case .high: tr("Stress is high")
+        case .moderate: tr("You are a bit tense")
+        case .high: tr("You are tense")
         }
     }
 

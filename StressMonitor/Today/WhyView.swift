@@ -58,7 +58,7 @@ struct WhyView: View {
         var facts: [Fact] = []
 
         if let heartRate = score.heartRate {
-            let z = score.heartRateZ ?? 0
+            let z = isClear(heartRate, baseline.readingHRMedian) ? score.heartRateZ ?? 0 : 0
             let now = "\(Int(heartRate.rounded()))"
             facts.append(Fact(
                 id: 0,
@@ -69,7 +69,7 @@ struct WhyView: View {
             ))
         }
 
-        let numbers = tr("Now %@, usually %@", "\(Int(score.hrvMs.rounded()))", "\(Int(baseline.hrvMedianMs.rounded()))")
+        let numbers = tr("The gaps vary by %@ ms now, usually %@ ms", "\(Int(score.hrvMs.rounded()))", "\(Int(baseline.hrvMedianMs.rounded()))")
         facts.append(Fact(
             id: facts.count,
             title: score.hrvZ <= -threshold ? tr("Your heartbeat is too even")
@@ -79,7 +79,7 @@ struct WhyView: View {
         ))
 
         if let resting = model.todayRestingHR {
-            let z = score.restingHRZ ?? 0
+            let z = isClear(resting, baseline.restingHRMedian) ? score.restingHRZ ?? 0 : 0
             let now = "\(Int(resting.rounded()))"
             facts.append(Fact(
                 id: facts.count,
@@ -90,6 +90,13 @@ struct WhyView: View {
             ))
         }
         return facts
+    }
+
+    /// A heartbeat within a few beats of the usual one is not worth naming
+    /// as a reason, however steady the usual one is.
+    private func isClear(_ beats: Double, _ usual: Double?) -> Bool {
+        guard let usual else { return true }
+        return abs(beats.rounded() - usual.rounded()) >= 5
     }
 }
 
@@ -137,7 +144,7 @@ struct DayView: View {
     private func pair(_ today: Double, _ recent: Double?) -> String {
         let now = "\(Int(today.rounded()))"
         guard let recent else { return now }
-        return tr("%@, lately %@", now, "\(Int(recent.rounded()))")
+        return tr("Today %@, usually %@", now, "\(Int(recent.rounded()))")
     }
 
     private var headline: String {
@@ -213,7 +220,7 @@ private struct DayLine: View {
             AxisMarks(position: .leading, values: [15, 55, 90]) { value in
                 AxisValueLabel {
                     let position = value.as(Int.self) ?? 0
-                    Text(position < 40 ? tr("Relaxed") : position < 70 ? tr("So-so") : tr("Tense"))
+                    Text(position < 40 ? tr("Relaxed") : position < 70 ? tr("A bit tense") : tr("Tense"))
                 }
             }
         }

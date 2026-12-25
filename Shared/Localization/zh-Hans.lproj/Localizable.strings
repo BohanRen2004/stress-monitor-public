@@ -10,13 +10,13 @@
 "%@h %@m" = "%1$@ 小时 %2$@ 分";
 "About" = "关于";
 "All health data is read and processed on your devices. Phewy has no account and no server." = "所有健康数据都在你的设备上读取和计算。松松没有账号，也没有服务器。";
-"Atrial fibrillation" = "心房颤动";
+"Atrial fibrillation" = "心跳不规则（心房颤动）";
 "Average heart rate" = "平均心率";
 "Awake" = "醒着";
 "Body age" = "身体年龄";
-"Cardio fitness (VO2 max)" = "心肺适能（最大摄氧量）";
+"Cardio fitness (VO2 max)" = "体能（心肺耐力）";
 "Checked Health %@" = "%@检查过健康数据";
-"Daily steps" = "每日步数";
+"Daily steps" = "每天走的步数";
 "Deep" = "深睡";
 "Demo data" = "演示数据";
 "ECG" = "心电图";
@@ -27,7 +27,7 @@
 "Heart rate" = "心率";
 "Heart" = "心脏";
 "High" = "高";
-"Inconclusive (%@)" = "无法判断（%@）";
+"Inconclusive (%@)" = "没测清楚（%@）";
 "Language" = "语言";
 "Last 14 days" = "最近 14 天";
 "Low" = "低";
@@ -37,12 +37,12 @@
 "Recorded" = "记录时间";
 "Recovery" = "恢复";
 "Refresh" = "刷新";
-"Resting heart rate" = "静息心率";
+"Resting heart rate" = "安静时的心跳";
 "Result (from Apple)" = "结果（来自 Apple）";
 "Same as iPhone" = "跟随系统";
 "Scores are estimates for your own tracking, not medical measurements, and are not meant to diagnose or treat any condition." = "各项分数只是供你自己跟踪的估算，不是医学测量，也不用于诊断或治疗任何疾病。";
 "Settings" = "设置";
-"Sinus rhythm" = "窦性心律";
+"Sinus rhythm" = "心跳节奏正常（窦性心律）";
 "Sleep" = "睡眠";
 "Stress %@ · %@" = "压力 %1$@ · %2$@";
 "Stress --" = "压力 --";
@@ -57,7 +57,7 @@
 "just now" = "刚刚";
 "low heart rate" = "心率过低";
 "other" = "其他";
-"poor recording" = "记录质量差";
+"poor recording" = "手没放稳";
 
 /* Developer diagnostics (real-device validation) */
 "%@ h" = "%@ 小时";
@@ -157,7 +157,7 @@
 "Rough" = "很糟";
 "How do you feel?" = "现在感觉如何？";
 "Steps" = "步数";
-"Stress is high" = "压力偏高";
+"You are tense" = "紧张";
 "%@ min today" = "今日 %@ 分钟";
 "Start" = "开始";
 "%@ days" = "%@ 天";
@@ -175,7 +175,7 @@
 "A tap on the wrist when a new reading is high. At most every 2 hours." = "新读数偏高时轻触手腕提醒，最多每 2 小时一次。";
 "High-stress alerts" = "高压力提醒";
 "Notifications are off for Phewy. Turn them on in the Watch app on iPhone." = "松松的通知已关闭。请在 iPhone 上的 Watch App 里打开。";
-"Stress is high (%@)" = "压力偏高（%@）";
+"Stress is high (%@)" = "紧张（%@）";
 "There is no stress reading from today yet. Open Phewy to update it." = "今天还没有压力读数。打开松松更新一下。";
 "Your estimated stress is %@, %@, from the HRV reading at %@. Your HRV was %@ ms against a usual %@ ms." = "你的估算压力是 %1$@（%2$@），来自 %3$@ 的 HRV 读数。HRV 为 %4$@ ms，平时是 %5$@ ms。";
 "Your latest reading is high compared with your usual level. A minute of slow breathing may help you settle." = "最新读数比你平时偏高。花一分钟慢呼吸，也许能帮你平静下来。";
@@ -260,14 +260,14 @@
 "%@ relaxed days" = "%@ 天轻松";
 "%@ seconds left" = "还剩 %@ 秒";
 "%@ with it, %@ without (%@ days)" = "有的时候 %1$@ 分，没有的时候 %2$@ 分（%3$@ 天）";
-"%@, lately %@" = "%1$@，最近是 %2$@";
+"Today %@, usually %@" = "今天 %1$@，平时 %2$@";
 "%@: everything was about as usual" = "%@ 测的，都和平时差不多";
 "%@: your watch noticed %@ of 3 things" = "%1$@ 测的，手表发现了 %2$@ 件事";
 "%@:00 to %@:00: usually %@" = "%1$@ 点到 %2$@ 点：平时%3$@";
 "A calm day so far" = "今天很平静";
 "A late meal, alcohol, a short night or the start of a cold can do that." = "吃得晚、喝了酒、没睡好或快感冒了，都可能这样。";
 "A little less so from %@:00 to %@:00" = "只有 %1$@ 点到 %2$@ 点稍微紧一点";
-"A little stress" = "有点压力";
+"You are a bit tense" = "有点紧张";
 "A rough estimate from how you live. Not a medical measurement." = "按你的生活习惯粗略估算的，不是医学检查。";
 "A tense day so far" = "今天有点紧绷";
 "A walk would do" = "出去走一走就够了";
@@ -397,7 +397,7 @@
 "Nothing in the last 30 days" = "最近 30 天什么都没测到";
 "Nothing measured yet" = "还没测到";
 "Now" = "现在";
-"Now %@, usually %@" = "现在 %1$@，平时 %2$@";
+"The gaps vary by %@ ms now, usually %@ ms" = "间隔现在相差 %1$@ 毫秒，平时 %2$@ 毫秒";
 "On average %@. Tap a day to see it." = "平均 %@。点一天可以看那天的。";
 "On the watch, open the Mindfulness app and start Breathe for 1 minute" = "在手表上打开“正念”，做 1 分钟“呼吸”";
 "Once more" = "再来一次";
@@ -423,7 +423,7 @@
 "Slower than usual means better rested." = "比平时慢，说明休息得好。";
 "Slowly easing off" = "今天慢慢放松了";
 "So far I only measured you asleep, and that does not count as stress." = "到现在只在你睡着时测过，那不算压力。";
-"So-so" = "还好";
+"A bit tense" = "有点紧张";
 "Still learning your nights" = "还在了解你的睡眠";
 "Stress was low on %@ of %@ days" = "%2$@ 天里有 %1$@ 天压力低";
 "Less relaxed" = "没那么轻松";
@@ -472,8 +472,8 @@
 "You are %@: %@" = "你 %1$@ 岁，身体%2$@";
 "You are a bit wound up. Take a break." = "你有点绷着了，歇一会儿吧";
 "You are doing well. Carry on." = "现在状态很好，继续保持";
-"You are relaxed" = "很放松";
-"You are relaxed most of the day" = "你一整天都挺放松";
+"You are relaxed" = "很轻松";
+"You are relaxed most of the day" = "你一整天都挺轻松";
 "You breathed faster than usual" = "睡着时呼吸比平时快";
 "You breathed slower than usual" = "睡着时呼吸比平时慢";
 "You breathed slowly for %@ min" = "你慢慢呼吸了 %@ 分钟";
@@ -528,16 +528,19 @@
 "midnight" = "半夜 12 点";
 "more" = "多了";
 "more than enough" = "够多了";
-"no difference" = "没有影响";
 "noon" = "中午 12 点";
 "not known yet" = "还不知道";
 "not much yet" = "还不多";
 "nothing to compare" = "还没法比";
 "relaxed all along" = "一直很轻松";
 "room for more" = "还能多动一点";
-"same as your real age" = "和实际年龄一样";
+"about the same as your real age" = "和实际年龄差不多";
 "shorter" = "更短了";
 "tensest on %@" = "%@最紧张";
 "tensest today" = "今天最紧张";
 "worse" = "变差了";
 "fairly active" = "动了不少";
+"hardly any difference" = "几乎没影响";
+"makes you younger" = "让你更年轻";
+"makes you older" = "让你显老";
+"Now %@, usually %@" = "现在 %1$@，平时 %2$@";

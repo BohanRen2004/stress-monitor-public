@@ -36,7 +36,7 @@ struct WelcomeView: View {
                     HStack(alignment: .bottom, spacing: 0) {
                         SmallBuddy(mood: .calm, title: tr("Relaxed"), word: "", theme: .tense)
                         Buddy(mood: .tense, isLively: true).frame(width: 170, height: 170)
-                        SmallBuddy(mood: .uneasy, title: tr("So-so"), word: "", theme: .tense)
+                        SmallBuddy(mood: .uneasy, title: tr("A bit tense"), word: "", theme: .tense)
                     }
                 }.tag(0)
                 WelcomePage(
