@@ -59,7 +59,7 @@ targets:
         UIRequiredDeviceCapabilities: [healthkit]
         # The app never writes to Health; App Store validation still expects the string.
         NSHealthUpdateUsageDescription: "Phewy does not write any data to Health."
-        NSHealthShareUsageDescription: "Phewy reads your heart rate variability, heart rate, resting heart rate and workouts to estimate physiological stress compared with your own baseline. It also reads sleep, all-day heart rate, respiratory rate, steps, exercise minutes, cardio fitness, age and sex for recovery, strain, sleep and body age, and shows your ECG recordings and blood pressure readings. Your data stays on your devices."
+        NSHealthShareUsageDescription: "Phewy reads your heart rate variability, heart rate, resting heart rate and workouts to estimate physiological stress compared with your own baseline. It also reads sleep, all-day heart rate, respiratory rate, steps, exercise minutes, cardio fitness, age and sex for recovery, strain, sleep and body age, compares your body with your usual when you tell it how you feel, and shows your ECG recordings and blood pressure readings. Your data stays on your devices."
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
