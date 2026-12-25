@@ -147,7 +147,7 @@ final class NotificationPlannerTests: XCTestCase {
         let hrv = readings(from: at(15), to: at(15, 50), ms: 33) + readings(from: at(16), to: at(16, 5), ms: 50)
         let plan = NotificationPlanner.plan(input(hrv), preferences: only { $0.changes = true }, ledger: &ledger,
                                             now: at(16, 10), calendar: calendar)
-        guard case let .change(from, to, score)? = plan.first, plan.count == 1 else { return XCTFail("\(plan)") }
+        guard case let .eased(from, to, score)? = plan.first, plan.count == 1 else { return XCTFail("\(plan)") }
         XCTAssertEqual(from, .high)
         XCTAssertEqual(to, .low)
         XCTAssertEqual(score.date, at(16, 5))
@@ -159,6 +159,75 @@ final class NotificationPlannerTests: XCTestCase {
         let plan = NotificationPlanner.plan(input(hrv), preferences: only { $0.changes = true }, ledger: &ledger,
                                             now: at(16, 10), calendar: calendar)
         XCTAssertEqual(plan, [])
+    }
+
+    // MARK: - High stress
+
+    /// One planner run with 5-minute readings up to `now`.
+    private func alerts(_ hrv: [HRVSample], at now: Date, ledger: inout NotificationLedger, onWatch: Bool = false) -> [HighStressAlerts.Kind] {
+        var preferences = only { $0.changes = true }
+        preferences.watchSendsHighStress = onWatch
+        return NotificationPlanner.plan(input(hrv.filter { $0.date <= now }), preferences: preferences,
+                                        ledger: &ledger, now: now, calendar: calendar)
+            .compactMap { if case let .highStress(kind, _) = $0 { kind } else { nil } }
+    }
+
+    func testStayingHighAlertsAboutEvery30MinutesThreeTimes() {
+        var ledger = NotificationLedger()
+        let hrv = readings(from: at(15), to: at(19), ms: 33)
+        var sent: [Date: HighStressAlerts.Kind] = [:]
+        // The app wakes every 15 minutes for 4 hours.
+        for minute in stride(from: 0, through: 240, by: 15) {
+            let now = at(15, minute)
+            for kind in alerts(hrv, at: now, ledger: &ledger) { sent[now] = kind }
+        }
+        // 3 in a row, quiet for 2 hours, then it starts over.
+        XCTAssertEqual(sent, [at(15): .first, at(15, 30): .still, at(16): .last,
+                              at(18): .first, at(18, 30): .still, at(19): .last])
+    }
+
+    func testEasingStartsOver() {
+        var ledger = NotificationLedger()
+        let hrv = readings(from: at(15), to: at(16, 5), ms: 33) + readings(from: at(16, 10), to: at(16, 25), ms: 50)
+            + readings(from: at(16, 30), to: at(17), ms: 33)
+        XCTAssertEqual(alerts(hrv, at: at(15), ledger: &ledger), [.first])
+        XCTAssertEqual(alerts(hrv, at: at(15, 30), ledger: &ledger), [.still])
+        XCTAssertEqual(alerts(hrv, at: at(16), ledger: &ledger), [.last])
+        // High again at 4:30, backed up at 4:35: a new stretch, not silence.
+        XCTAssertEqual(alerts(hrv, at: at(16, 30), ledger: &ledger), [])
+        XCTAssertEqual(alerts(hrv, at: at(16, 35), ledger: &ledger), [.first])
+    }
+
+    func testDippingToModerateDoesNotStartOver() {
+        var ledger = NotificationLedger()
+        // 40 ms scores 60: below High, but not clearly eased.
+        let hrv = readings(from: at(15), to: at(16, 5), ms: 33) + readings(from: at(16, 10), to: at(16, 25), ms: 40)
+            + readings(from: at(16, 30), to: at(17), ms: 33)
+        for minute in [0, 30, 60] { XCTAssertEqual(alerts(hrv, at: at(15, minute), ledger: &ledger).count, 1) }
+        XCTAssertEqual(alerts(hrv, at: at(16, 45), ledger: &ledger), [])
+    }
+
+    func testOneNoisyHighReadingIsNoAlertButALoneOneIs() {
+        var ledger = NotificationLedger()
+        let noisy = readings(from: at(15), to: at(16), ms: 50) + readings(from: at(16, 5), to: at(16, 5), ms: 33)
+        XCTAssertEqual(alerts(noisy, at: at(16, 10), ledger: &ledger), [])
+        // An older watch: readings hours apart.
+        ledger = NotificationLedger()
+        let sparse = readings(from: at(15), to: at(15), ms: 50) + readings(from: at(18), to: at(18), ms: 33)
+        XCTAssertEqual(alerts(sparse, at: at(18, 10), ledger: &ledger), [.first])
+    }
+
+    func testWatchAlertsAreNotRepeatedOnThePhone() {
+        var ledger = NotificationLedger()
+        let hrv = readings(from: at(15), to: at(16), ms: 33)
+        XCTAssertEqual(alerts(hrv, at: at(16), ledger: &ledger, onWatch: true), [])
+    }
+
+    func testLedgerFromAnOlderVersionStillLoads() throws {
+        let old = Data(#"{"lastReading":700000000}"#.utf8)
+        let ledger = try JSONDecoder().decode(NotificationLedger.self, from: old)
+        XCTAssertNotNil(ledger.lastReading)
+        XCTAssertNil(ledger.highStress)
     }
 
     // MARK: - Sleep and daily review

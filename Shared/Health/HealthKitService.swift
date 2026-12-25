@@ -168,7 +168,18 @@ final class HealthKitService: @unchecked Sendable { // HKHealthStore is thread-s
         }
         guard isNew else { return }
         store.execute(query)
-        store.enableBackgroundDelivery(for: hrvType, frequency: .hourly) { _, _ in }
+        requestHRVBackgroundDelivery(.hourly)
+    }
+
+    /// How often HealthKit may wake the app for new HRV readings. An upper
+    /// limit, not a promise: watchOS caps HRV at hourly whatever is asked, and
+    /// iOS wakes the app less often when it has used up its background time.
+    func requestHRVBackgroundDelivery(_ frequency: HKUpdateFrequency) {
+        store.enableBackgroundDelivery(for: hrvType, frequency: frequency) { _, _ in }
+    }
+
+    func stopHRVBackgroundDelivery() {
+        store.disableBackgroundDelivery(for: hrvType) { _, _ in }
     }
 
     private func forget(_ query: HKObserverQuery) {

@@ -16,13 +16,18 @@ public struct NotificationPreferences: Sendable, Equatable {
     public var sleep: Bool
     public var changes: Bool
     public var dailyReview: Bool
+    /// The Watch app sends its own high-stress alerts, so the iPhone leaves
+    /// those out: both would end up on the wrist.
+    public var watchSendsHighStress: Bool
 
-    public init(readings: Bool = true, hourly: Bool = true, sleep: Bool = true, changes: Bool = true, dailyReview: Bool = true) {
+    public init(readings: Bool = true, hourly: Bool = true, sleep: Bool = true, changes: Bool = true, dailyReview: Bool = true,
+                watchSendsHighStress: Bool = false) {
         self.readings = readings
         self.hourly = hourly
         self.sleep = sleep
         self.changes = changes
         self.dailyReview = dailyReview
+        self.watchSendsHighStress = watchSendsHighStress
     }
 
     public var anyEnabled: Bool { readings || hourly || sleep || changes || dailyReview }
@@ -35,7 +40,10 @@ public struct NotificationLedger: Codable, Sendable, Equatable {
     public var lastReadingSentAt: Date?
     /// Start of the last clock hour that got a summary.
     public var lastHourStart: Date?
+    /// When "stress has eased" was last sent.
     public var lastChangeSentAt: Date?
+    /// Optional so that a ledger saved by an older version still loads.
+    public var highStress: HighStressAlerts?
     /// End of the last sleep that got a summary.
     public var lastSleepEnd: Date?
     /// Start of the waking day that last got a review.
@@ -133,8 +141,10 @@ public enum PlannedNotification: Sendable, Equatable {
     case reading(StressScore)
     /// The average of the readings in the clock hour starting at `hourStart`.
     case hourly(hourStart: Date, averageStress: Int, readings: Int)
-    /// Stress moved into or out of the high band compared with the hour before.
-    case change(from: StressLevel, to: StressLevel, score: StressScore)
+    /// Stress is high, or still high (`HighStressAlerts`).
+    case highStress(HighStressAlerts.Kind, score: StressScore)
+    /// Stress left the high band it was in for the hour or so before.
+    case eased(from: StressLevel, to: StressLevel, score: StressScore)
     case sleep(SleepNote)
     /// The waking day since `wake`. The app adds steps and exercise.
     case dailyReview(wake: Date, averageStress: Int?, sleep: SleepNote?)
@@ -165,7 +175,9 @@ public enum NotificationPlanner {
     /// At most one reading notification per hour (a few minutes' slack for
     /// HealthKit's hourly deliveries).
     public static let readingGap: TimeInterval = 55 * 60
-    public static let changeGap: TimeInterval = 2 * 3600
+    /// At most one "stress has eased" in this time. High stress has its own
+    /// rhythm, see `HighStressAlerts`.
+    public static let easedGap: TimeInterval = 2 * 3600
     public static let hourlyMinimumReadings = 3
     /// The sleep summary is sent within this long of waking up.
     public static let sleepMaxAge: TimeInterval = 8 * 3600
@@ -221,10 +233,19 @@ public enum NotificationPlanner {
             if let newest = scores.last,
                newest.date > (ledger.lastReading ?? .distantPast),
                now.timeIntervalSince(newest.date) <= readingMaxAge {
-                if preferences.changes,
-                   now.timeIntervalSince(ledger.lastChangeSentAt ?? .distantPast) >= changeGap,
-                   let shift = change(in: scores) {
-                    result.append(.change(from: shift.from, to: shift.to, score: newest))
+                var highStress = ledger.highStress ?? HighStressAlerts()
+                let alert = preferences.changes && !preferences.watchSendsHighStress
+                    ? highStress.next(scores: scores, now: now) : nil
+                ledger.highStress = highStress
+
+                if let alert {
+                    result.append(.highStress(alert, score: newest))
+                    ledger.lastReading = newest.date
+                    ledger.lastReadingSentAt = now
+                } else if preferences.changes,
+                          now.timeIntervalSince(ledger.lastChangeSentAt ?? .distantPast) >= easedGap,
+                          let shift = easing(in: scores) {
+                    result.append(.eased(from: shift.from, to: shift.to, score: newest))
                     ledger.lastChangeSentAt = now
                     ledger.lastReading = newest.date
                     ledger.lastReadingSentAt = now
@@ -264,10 +285,10 @@ public enum NotificationPlanner {
     }
 
     /// The newest reading's level, and the typical level of the hour or so
-    /// before it, when one of them is High and they differ. A single reading
+    /// before it, when that was High and the newest is not. A single reading
     /// is backed up by the one before it when there is one within 20 minutes,
-    /// so one noisy reading does not announce a change.
-    static func change(in scores: [StressScore]) -> (from: StressLevel, to: StressLevel)? {
+    /// so one noisy reading does not announce anything.
+    static func easing(in scores: [StressScore]) -> (from: StressLevel, to: StressLevel)? {
         guard let newest = scores.last else { return nil }
         let to = newest.level
         if scores.count >= 2 {
@@ -279,7 +300,7 @@ public enum NotificationPlanner {
         }
         guard earlier.count >= 2, let median = Statistics.median(earlier.map { Double($0.value) }) else { return nil }
         let from = StressLevel(score: Int(median.rounded()))
-        guard from != to, from == .high || to == .high else { return nil }
+        guard from == .high, to != .high else { return nil }
         return (from, to)
     }
 
