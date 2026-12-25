@@ -62,6 +62,9 @@ struct Buddy: View {
     var face: BuddyMood?
     /// Blinks and breathes a little. For the one big character on a screen.
     var isLively = false
+    /// One colour only, for watch faces that tint everything: a faint body
+    /// with a solid face, so the face survives the tint.
+    var isFlat = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isBlinking = false
@@ -71,14 +74,14 @@ struct Buddy: View {
     private var moves: Bool { isLively && !reduceMotion && !DemoLaunch.isEnabled }
 
     var body: some View {
-        let colors = mood.colors
+        let colors = isFlat ? (light: Color.white.opacity(0.3), body: Color.white.opacity(0.3), line: Color.white) : mood.colors
         let face = face ?? mood
         GeometryReader { proxy in
             // The drawing is 200 units wide.
             let unit = min(proxy.size.width, proxy.size.height) / 200
             let line = StrokeStyle(lineWidth: 6.5 * unit, lineCap: .round, lineJoin: .round)
             ZStack {
-                BuddyPiece(kind: .shadow, face: face).fill(.black.opacity(0.1))
+                BuddyPiece(kind: .shadow, face: face).fill(.black.opacity(isFlat ? 0 : 0.1))
                 ZStack {
                     BuddyPiece(kind: .body, face: face).fill(RadialGradient(
                         colors: [colors.light, colors.body],
@@ -86,7 +89,7 @@ struct Buddy: View {
                         startRadius: 0,
                         endRadius: 133 * unit
                     ))
-                    BuddyPiece(kind: .cheeks, face: face).fill(.white.opacity(0.28))
+                    BuddyPiece(kind: .cheeks, face: face).fill(.white.opacity(isFlat ? 0 : 0.28))
                     BuddyPiece(kind: .brows, face: face).stroke(colors.line, style: line)
                     eyes(face, color: colors.line, line: line)
                         .scaleEffect(x: 1, y: isBlinking ? 0.1 : 1, anchor: UnitPoint(x: 0.5, y: 0.51))
