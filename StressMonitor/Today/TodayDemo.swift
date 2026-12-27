@@ -58,6 +58,22 @@ enum TodayDemo {
         return (sleep, heartRate, hrv, restingHR)
     }
 
+    /// Sixty days of steps, daylight and exercise. Today has little of each so
+    /// far, and hardly any time outdoors.
+    static func activity(now: Date, calendar: Calendar) -> [DailyActivity] {
+        let today = calendar.startOfDay(for: now)
+        var random = DiagnosticsDemo.Generator(seed: 11)
+        return (0..<60).reversed().map { offset in
+            let day = calendar.date(byAdding: .day, value: -offset, to: today)!
+            let indoors = !TrendsDemo.isSunny(daysAgo: offset)
+            let steps = random.next(in: 4_200...7_400)
+            let daylight = indoors ? random.next(in: 4...16) : random.next(in: 28...55)
+            let exercise = random.next(in: 14...38)
+            if offset == 0 { return DailyActivity(day: day, steps: 3_240, daylightMinutes: 8, exerciseMinutes: 22) }
+            return DailyActivity(day: day, steps: steps.rounded(), daylightMinutes: daylight.rounded(), exerciseMinutes: exercise.rounded())
+        }
+    }
+
     /// Breathing, blood oxygen, wrist temperature and heart rate during each
     /// demo night. Last night runs 0.5 °C warm, so the card shows a flag.
     static func vitals(now: Date, calendar: Calendar) -> [VitalKind: [VitalPoint]] {

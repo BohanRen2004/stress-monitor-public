@@ -83,6 +83,10 @@ final class StressPatternsTests: XCTestCase {
         XCTAssertEqual(patterns.peak(on: date(19))?.hour, 15, "the earlier hour wins a tie")
         XCTAssertEqual(patterns.peak(on: date(20))?.level, .low)
         XCTAssertNil(patterns.peak(on: date(18)))
+
+        // Today's readings straight from the Today tab give the same answer.
+        XCTAssertEqual(StressPatterns.peak(of: Array(scores.prefix(3)), calendar: calendar), patterns.peak(on: date(19)))
+        XCTAssertNil(StressPatterns.peak(of: [], calendar: calendar))
     }
 
     func testBlocksGiveEachDayOneVote() throws {

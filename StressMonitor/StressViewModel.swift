@@ -38,6 +38,10 @@ final class StressViewModel {
 
     var daySummary: DayStressSummary? { DayStressSummary.make(scores: todayScores) }
 
+    /// Today so far. Every screen that shows today next to earlier days takes
+    /// it from here: the Trends tab reads less often and would lag behind.
+    var todayLevel: StressLevel? { daySummary.map { StressLevel(score: Int($0.averageScore.rounded())) } }
+
     var current: StressScore? { todayScores.last }
 
     let baselineConfig = BaselineConfig()

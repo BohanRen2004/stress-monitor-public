@@ -89,9 +89,12 @@ jobs:
           shoot zh-talk-3-heart  -tab today -screen talk -say 心跳怎么这么快 $zh
           shoot zh-talk-4-danger -tab today -screen talk -say 我胸口很痛，喘不上气 $zh
           shoot zh-06-trends     -tab trends $zh
-          for screen in week month impact; do
+          for screen in week month months impact; do
             shoot "zh-trends-$screen" -tab trends -screen $screen $zh
           done
+          shoot zh-trends-months-open -tab trends -screen months -scroll weeks $zh
+          shoot zh-day-earlier   -tab today -screen day -day 2 $zh
+          shoot zh-body-activity-sun -tab body -screen activity -state noon $zh
           shoot zh-07-body       -tab body $zh
           for screen in recovery hrv sleep activity heart bodyAge journal; do
             shoot "zh-body-$screen" -tab body -screen $screen $zh
@@ -112,6 +115,8 @@ jobs:
           shoot zh-dark-talk     -tab today -screen talk -say 我好像感冒了 $zh
           shoot zh-dark-trends   -tab trends $zh
           shoot zh-dark-body     -tab body $zh
+          shoot zh-dark-activity -tab body -screen activity -state noon $zh
+          shoot zh-dark-impact   -tab trends -screen impact $zh
           shoot zh-dark-sleep    -tab body -screen sleep $zh
           shoot zh-dark-heart    -tab body -screen heart $zh
           xcrun simctl ui "$PHONE" appearance light
@@ -122,6 +127,10 @@ jobs:
           shoot en-talk-sick     -tab today -screen talk -say cough
           shoot en-04-trends     -tab trends
           shoot en-05-week       -tab trends -screen week
+          shoot en-05-months     -tab trends -screen months
+          shoot en-05-impact     -tab trends -screen impact
+          shoot en-05-day        -tab today -screen day -day 2
+          shoot en-06-activity   -tab body -screen activity -state noon
           shoot en-06-body       -tab body
           shoot en-07-sleep      -tab body -screen sleep
           shoot en-08-settings   -tab settings
@@ -132,6 +141,8 @@ jobs:
           shoot zh-large-talk    -tab today -screen talk -say 我好像感冒了 $zh
           shoot zh-large-trends  -tab trends $zh
           shoot zh-large-body    -tab body $zh
+          shoot zh-large-day     -tab today -screen day -day 2 $zh
+          shoot zh-large-activity -tab body -screen activity $zh
           xcrun simctl ui "$PHONE" content_size large
           # Hidden diagnostics screen with demo data (no Watch, no HealthKit in CI)
           diag="-tab settings -diagnostics YES"

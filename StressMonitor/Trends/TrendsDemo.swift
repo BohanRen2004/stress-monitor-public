@@ -7,19 +7,26 @@ import StressCore
 /// late evening and weekends calm, and the 30 days before the period were a
 /// little more stressed, so the comparison has something to show.
 enum TrendsDemo {
-    static func make(now: Date, calendar: Calendar) -> (hrv: [HRVSample], restingHR: [RestingHRSample], sleep: [SleepSegment]) {
+    /// Every fourth night is short, and the day after it tenser.
+    static func isShortNight(daysAgo: Int) -> Bool { daysAgo % 4 == 2 }
+    /// Three days in five are spent partly outdoors, and are calmer.
+    static func isSunny(daysAgo: Int) -> Bool { daysAgo % 5 < 3 }
+
+    /// - Parameter dayCount: The first 61 days are the same whatever the count.
+    static func make(now: Date, calendar: Calendar, dayCount: Int = 61) -> (hrv: [HRVSample], restingHR: [RestingHRSample], sleep: [SleepSegment]) {
         let today = calendar.startOfDay(for: now)
         var hrv: [HRVSample] = []
         var restingHR: [RestingHRSample] = []
         var sleep: [SleepSegment] = []
         var random = DiagnosticsDemo.Generator(seed: 2026)
 
-        for offset in 0..<61 {
+        for offset in 0..<dayCount {
             let day = calendar.date(byAdding: .day, value: -offset, to: today)!
             let workday = !calendar.isDateInWeekend(day)
             let earlier = offset >= 30
-            // Asleep from 12:30 AM to 7:30 AM.
-            sleep.append(SleepSegment(start: day.addingTimeInterval(0.5 * 3600), end: day.addingTimeInterval(7.5 * 3600), stage: .core))
+            // Asleep from 12:15 AM to 7:30 AM, or only from 2 AM.
+            let short = isShortNight(daysAgo: offset)
+            sleep.append(SleepSegment(start: day.addingTimeInterval((short ? 2 : 0.25) * 3600), end: day.addingTimeInterval(7.5 * 3600), stage: .core))
             hrv.append(HRVSample(date: day.addingTimeInterval(3 * 3600), sdnnMs: 62 * exp(random.next(in: -0.15...0.15)), heartRate: 54))
 
             for hour in 8...23 {
@@ -44,7 +51,11 @@ enum TrendsDemo {
                     default: 0.6
                     }
                 }
+                if offset > 0, short { factor *= 0.86 }
+                if offset > 0, !isSunny(daysAgo: offset) { factor *= 0.95 }
                 if earlier { factor *= 0.93 }
+                // One rough month further back, for the list of months.
+                if (90..<120).contains(offset) { factor *= 0.8 }
                 let sdnn = 50 * factor * exp(random.next(in: -0.22...0.22))
                 let date = day.addingTimeInterval(Double(hour) * 3600 + 20 * 60)
                 guard date <= now else { continue }
