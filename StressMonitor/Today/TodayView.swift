@@ -66,14 +66,14 @@ struct TodayView: View {
             Headline(title: isFresh ? score.level.headline : tr("I am not sure how you are now"),
                      size: isFresh ? 48 : 36, theme: theme)
             if isFresh {
-                Text(tr("%@, %@", comparison(score.value), advice(score.level)))
+                Text(tr("%@, %@", StressScale.comparison(score.value), advice(score.level)))
                     .font(.body.weight(.semibold))
                     .foregroundStyle(theme.ink)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 4)
             }
-            StressScale(value: isFresh ? score.value : nil, usual: Self.usual, theme: theme)
+            StressScale(value: isFresh ? score.value : nil, theme: theme)
                 .padding(.horizontal, 6)
                 .padding(.top, 16)
 
@@ -142,18 +142,6 @@ struct TodayView: View {
         PillButton(title: tr("Feeling unwell?"), systemImage: "bubble.left", theme: theme) { router.open(.talk) }
     }
 
-    /// The score of a reading that is exactly as usual.
-    private static let usual = Int(StressScorer.Config().scoreAtBaseline)
-
-    private func comparison(_ value: Int) -> String {
-        switch value - Self.usual {
-        case ..<(-10): tr("Calmer than your usual")
-        case ...10: tr("About your usual")
-        case ...25: tr("Tenser than your usual")
-        default: tr("Much tenser than your usual")
-        }
-    }
-
     private func advice(_ level: StressLevel) -> String {
         switch level {
         case .low: tr("carry on")
@@ -200,9 +188,9 @@ private struct DayStrip: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
-            ForEach(started, id: \.self) { part in
-                let state = state(part)
-                SmallBuddy(mood: state.mood, title: part.title, word: state.word, theme: theme)
+            ForEach(started, id: \.window) { item in
+                let state = state(item.window)
+                SmallBuddy(mood: state.mood, title: item.part.title, word: state.word, theme: theme)
             }
             SmallBuddy(mood: isFresh ? BuddyMood(latest.level) : .unsure, title: tr("Now"),
                        word: isFresh ? latest.level.word : tr("Not measured"), theme: theme)
@@ -210,27 +198,30 @@ private struct DayStrip: View {
         .contentShape(Rectangle())
     }
 
-    private var started: [DayPart] {
-        let hour = Calendar.current.component(.hour, from: now)
-        return Array(DayPart.allCases.filter { $0.hours.lowerBound <= hour }.suffix(3))
+    /// After midnight these can be parts of the evening before, for as long
+    /// as today goes on (`StressAnalysis.dayStart`).
+    private var started: [(part: DayPart, window: DateInterval)] {
+        let calendar = Calendar.current
+        let days = Set([model.dayStart, now].map { calendar.startOfDay(for: $0) }).sorted()
+        let parts = days.flatMap { day in
+            DayPart.allCases.compactMap { part -> (part: DayPart, window: DateInterval)? in
+                guard let from = calendar.date(byAdding: .hour, value: part.hours.lowerBound, to: day),
+                      let to = calendar.date(byAdding: .hour, value: part.hours.upperBound, to: day),
+                      from <= now, to > model.dayStart else { return nil }
+                return (part, DateInterval(start: from, end: to))
+            }
+        }
+        return Array(parts.suffix(3))
     }
 
-    private func state(_ part: DayPart) -> (mood: BuddyMood, word: String) {
-        let calendar = Calendar.current
-        let values = model.todayScores
-            .filter { part.hours.contains(calendar.component(.hour, from: $0.date)) }
-            .map(\.value)
+    private func state(_ window: DateInterval) -> (mood: BuddyMood, word: String) {
+        let values = model.todayScores.filter { $0.date >= window.start && $0.date < window.end }.map(\.value)
         if !values.isEmpty {
             let level = StressLevel(score: Int((Double(values.reduce(0, +)) / Double(values.count)).rounded()))
             return (BuddyMood(level), level.word)
         }
-        let start = calendar.startOfDay(for: now)
-        if let from = calendar.date(byAdding: .hour, value: part.hours.lowerBound, to: start),
-           let to = calendar.date(byAdding: .hour, value: part.hours.upperBound, to: start) {
-            let window = DateInterval(start: from, end: to)
-            let asleep = model.todaySleep.compactMap { $0.intersection(with: window)?.duration }.reduce(0, +)
-            if asleep >= window.duration / 2 { return (.sleepy, tr("Asleep")) }
-        }
+        let asleep = model.todaySleep.compactMap { $0.intersection(with: window)?.duration }.reduce(0, +)
+        if asleep >= window.duration / 2 { return (.sleepy, tr("Asleep")) }
         return (.unsure, tr("Not measured"))
     }
 }
@@ -261,9 +252,9 @@ struct NoDataContent: View {
                 .frame(width: min(190, size.height * 0.28), height: min(190, size.height * 0.28))
             Spacer(minLength: 8)
             StepList(steps: [
-                tr("Open the Health app and tap your picture at the top right"),
-                tr("Tap Apps, then %@", appName),
-                tr("Turn everything on, then come back here"),
+                tr("Open Settings and go back to its first page"),
+                tr("Tap Privacy & Security, then Health"),
+                tr("Tap %@ and turn everything on, then come back here", appName),
             ], theme: theme)
             Text(tr("Already on? Wear your watch and sit still. The first measurement can take a few hours."))
                 .font(.subheadline)
@@ -271,8 +262,8 @@ struct NoDataContent: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 14)
             Spacer(minLength: 18)
-            MainButton(title: tr("Open the Health app"), theme: theme) {
-                if let url = URL(string: "x-apple-health://") { openURL(url) }
+            MainButton(title: tr("Open Settings"), theme: theme) {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             }
             TextLink(title: isRetrying ? tr("Checking…") : tr("Done, try again"), theme: theme) {
                 isRetrying = true

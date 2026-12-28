@@ -61,11 +61,13 @@ Shared/                     手机和手表共用
   Health/HealthKitService   HealthKit 封装：唯一的 HKHealthStore、串行的授权请求、HRV 查询
   Core/                     App Group 存储、演示模式开关、颜色
   Design/Buddy              小家伙（表情、颜色）和每种状态的整页配色
+  Widgets/                  小组件的时间线和画面，手机和手表共用
   Localization/             中英文字符串（tr()）
 StressMonitor/              iOS App（SwiftUI + Swift Charts）
   StressViewModel / WatchSync   压力分，以及把基线发给手表
   Design/PageKit            导航和每页共用的积木（标题、按钮、一行、条形）
   Today/  Trends/  Body/  Heart/  Settings/   各个页面
+StressMonitorWidgets/       iPhone 桌面和锁屏小组件（内容在 Shared/Widgets）
 StressMonitorWatch/         Apple Watch App（接收基线、打分、后台更新）
 StressMonitorWatchWidgets/  表盘小组件（WidgetKit）
 validation/                 用 WESAD 数据集验证压力分的脚本（只在 GitHub Actions 里跑）
@@ -78,7 +80,7 @@ project.yml                 XcodeGen 配置，用来生成 .xcodeproj
 没有 Mac 也可以：每次推送，GitHub Actions 都会在云端 Mac 上
 
 1. 跑 StressCore 的单元测试（`.github/workflows/build.yml`）
-2. 用 Debug 和 Release 两种配置编译 iPhone App、Watch App 和表盘小组件
+2. 用 Debug 和 Release 两种配置编译 iPhone App、Watch App 和两边的小组件
 3. 用演示数据在模拟器里截图（`.github/workflows/screenshots.yml`，截图在 `screenshots` 分支）
 4. 改了算法时，在 WESAD 数据集上重新验证（`.github/workflows/validate.yml`，结果在 `validation-results` 分支）
 

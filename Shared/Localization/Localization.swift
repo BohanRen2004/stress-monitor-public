@@ -15,7 +15,16 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     static let storageKey = "appLanguage"
 
     static var current: AppLanguage {
-        AppLanguage(rawValue: UserDefaults.standard.string(forKey: storageKey) ?? "") ?? .system
+        AppLanguage(rawValue: store?.string(forKey: storageKey) ?? "") ?? .system
+    }
+
+    /// Widgets cannot see the app's own settings, so they read the copy that
+    /// `shareWithWidgets` leaves in the App Group.
+    private static let store = Bundle.main.bundlePath.hasSuffix(".appex")
+        ? UserDefaults(suiteName: AppGroup.id) : UserDefaults.standard
+
+    func shareWithWidgets() {
+        UserDefaults(suiteName: AppGroup.id)?.set(self == .system ? nil : rawValue, forKey: Self.storageKey)
     }
 
     /// Each language is named in itself, so it can be found whatever is showing.
@@ -42,6 +51,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
             defaults.set(rawValue, forKey: Self.storageKey)
             defaults.set([rawValue], forKey: "AppleLanguages")
         }
+        shareWithWidgets()
     }
 }
 

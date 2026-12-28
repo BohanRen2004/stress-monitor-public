@@ -126,11 +126,11 @@ struct DayView: View {
                 }
                 Headline(title: isToday ? todayHeadline : headline(day), detail: detail(day, isToday: isToday, scores: scores), theme: theme)
                 if !scores.isEmpty {
-                    DayLine(day: day, scores: scores, sleep: isToday ? model.todaySleep : trends.sleep(on: day))
-                        .frame(height: 210)
+                    DayLine(hours: (isToday ? model.chartDay : nil) ?? hours(of: day), scores: scores,
+                            sleep: isToday ? model.todaySleep : trends.sleep(on: day))
+                        // Another day starts without a picked point.
+                        .id(day)
                         .padding(.top, 24)
-                    SmallPrint(text: tr("Higher means tenser. Purple is when you slept."), theme: theme)
-                        .padding(.top, 12)
                 }
                 DayFacts(day: day, isToday: isToday, theme: theme).padding(.top, 20)
             }
@@ -142,12 +142,18 @@ struct DayView: View {
         }
     }
 
+    private func hours(of day: Date) -> ClosedRange<Date> {
+        // Not a fixed 24 h: DST days are 23 or 25 hours long.
+        day...(calendar.date(byAdding: .day, value: 1, to: day) ?? day.addingTimeInterval(24 * 3600))
+    }
+
     private var todayHeadline: String {
         switch model.daySummary?.headline {
         case .calm: tr("A calm day so far")
         case .mixed: tr("Ups and downs today")
         case .tense: tr("A tense day so far")
         case .rising: tr("Tenser as the day goes on")
+        case .peaked: tr("Tense earlier, easing a little now")
         case .easing: tr("Slowly easing off")
         case nil: tr("Nothing measured yet")
         }
@@ -333,21 +339,40 @@ struct FeelingRow: View {
 }
 
 private struct DayLine: View {
-    /// Start of the day shown.
-    let day: Date
+    let hours: ClosedRange<Date>
     let scores: [StressScore]
     let sleep: [DateInterval]
 
-    private var hours: ClosedRange<Date> {
-        let calendar = Calendar.current
-        let start = calendar.startOfDay(for: day)
-        // Not a fixed 24 h: DST days are 23 or 25 hours long.
-        let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(24 * 3600)
-        return start...end
-    }
+    /// Where the finger is; nil once it lifts.
+    @State private var touched: Date?
+    /// The reading picked last, which stays.
+    @State private var picked: StressScore?
+    private let theme = Theme.plain
 
     var body: some View {
-        let theme = Theme.plain
+        VStack(spacing: 12) {
+            chart.frame(height: 210)
+            if let picked {
+                HStack(spacing: 8) {
+                    Buddy(mood: BuddyMood(picked.level)).frame(width: 32, height: 32)
+                    Text(tr("%@: %@", picked.date.formatted(.dateTime.hour().minute().locale(L10n.locale)), picked.level.headline))
+                        .font(.body.weight(.bold))
+                        .foregroundStyle(theme.ink)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            SmallPrint(text: tr("Higher means tenser. Purple is when you slept. Tap a point to see it."), theme: theme)
+        }
+        .onChange(of: touched) { _, date in
+            guard let date else { return }
+            picked = scores.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
+        }
+        #if DEBUG
+        .onAppear { if DemoLaunch.scrollTarget == "point" { picked = scores.dropLast().last } }
+        #endif
+    }
+
+    private var chart: some View {
         Chart {
             ForEach(sleep, id: \.start) { interval in
                 RectangleMark(
@@ -369,7 +394,16 @@ private struct DayLine: View {
                     .symbolSize(scores.count > 30 ? 40 : 150)
                     .foregroundStyle(score.level.solid)
             }
+            if let picked {
+                RuleMark(x: .value("Time", picked.date))
+                    .lineStyle(StrokeStyle(lineWidth: 2))
+                    .foregroundStyle(theme.ink.opacity(0.35))
+                PointMark(x: .value("Time", picked.date), y: .value("Stress", picked.value))
+                    .symbolSize(320)
+                    .foregroundStyle(picked.level.solid)
+            }
         }
+        .chartXSelection(value: $touched)
         .chartXScale(domain: hours)
         .chartYScale(domain: 0...100)
         .chartYAxis {

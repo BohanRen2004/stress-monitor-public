@@ -24,9 +24,11 @@ struct StressMonitorApp: App {
         // Hidden diagnostics mode: set up its HealthKit observers at launch so
         // background delivery can be measured.
         DiagnosticsRecorder.shared.startIfRecording()
-        // Notifications: HealthKit only wakes the app for new readings when
-        // an observer query is set up at launch.
-        PhoneNotifier.shared.startIfEnabled()
+        // Notifications and widgets: HealthKit only wakes the app for new
+        // readings when an observer query is set up at launch.
+        PhoneNotifier.shared.startObserving()
+        // A language chosen before the widgets existed.
+        AppLanguage.current.shareWithWidgets()
     }
 
     var body: some Scene {
@@ -121,6 +123,13 @@ struct StressMonitorApp: App {
         // The Sleep page is dark in light mode too; the back button follows it.
         .tint(router.path.last == .sleep ? Theme.night.ink : Theme.plain.ink)
         .sheet(isPresented: $router.showsSettings) { SettingsView().tint(Theme.plain.ink) }
+        // A tap on a widget always lands on how you are now.
+        .onOpenURL { url in
+            guard url == HomeWidgetView.todayURL else { return }
+            router.showsSettings = false
+            router.tab = .today
+            router.path = []
+        }
         .task { await loadAtLaunch() }
         .task { await keepFresh() }
     }

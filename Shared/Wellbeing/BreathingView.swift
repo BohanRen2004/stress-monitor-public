@@ -57,10 +57,12 @@ struct BreathingView: View {
     private var page: some View {
         let theme = Theme.calm
         return VStack(spacing: 0) {
+            Spacer(minLength: 0)
             ticking { Headline(title: title(at: $0), size: 44, theme: theme) }
             subtitle.font(.body).foregroundStyle(theme.sub).multilineTextAlignment(.center).padding(.top, 8)
-            Spacer(minLength: 0)
-            character.frame(maxWidth: 340, maxHeight: 340)
+            // Right under the words; it needs no gap, being drawn smaller than
+            // its frame except at the top of a breath.
+            character.frame(maxWidth: 360, maxHeight: 360)
             Spacer(minLength: 0)
             MainButton(title: action, theme: theme, action: toggle)
             // Keeps its room while hidden, so nothing jumps at the start.

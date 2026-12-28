@@ -38,6 +38,7 @@ def main() -> None:
     for bundle, target in (
         (widget, "StressMonitorWatchWidgets"),
         (watch, "StressMonitorWatch"),
+        (phone / "PlugIns" / "StressMonitorWidgets.appex", "StressMonitorWidgets"),
         (phone, "StressMonitor"),
     ):
         info = plistlib.loads((bundle / "Info.plist").read_bytes())

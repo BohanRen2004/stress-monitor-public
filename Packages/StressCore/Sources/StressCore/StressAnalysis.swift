@@ -16,6 +16,8 @@ public struct StressAnalysis: Sendable, Equatable {
     }
 
     public let status: Status
+    /// When "today" began, see `dayStart(now:sessions:calendar:)`.
+    public let dayStart: Date
     /// The stress baseline: what readings taken awake usually look like.
     public let baseline: Baseline?
     /// Today's scores, oldest first. Only readings taken awake are scored.
@@ -28,6 +30,28 @@ public struct StressAnalysis: Sendable, Equatable {
     public var todayAsleepReadings = 0
 
     public var current: StressScore? { todayScores.last }
+
+    /// Midnight, unless you are still up from the day before: then today goes
+    /// on from when you woke, so an evening does not vanish at 12 o'clock.
+    /// Without sleep since midnight that lasts up to 20 hours after waking.
+    public static func dayStart(now: Date, sessions: [DateInterval], calendar: Calendar = .current) -> Date {
+        let midnight = calendar.startOfDay(for: now)
+        // An hour of sleep since midnight, and a new day has begun.
+        if sessions.contains(where: { $0.end > midnight && $0.duration >= 3600 }) { return midnight }
+        // A nap is not the start of a day.
+        guard let woke = sessions.filter({ $0.end <= midnight && $0.duration >= 3 * 3600 }).map(\.end).max(),
+              now.timeIntervalSince(woke) < DailyAnalyzer.lastSleepLimit else { return midnight }
+        return woke
+    }
+
+    /// What a chart of today spans: the calendar day, or 24 hours from waking
+    /// while the day before goes on.
+    public func chartDay(calendar: Calendar = .current) -> ClosedRange<Date> {
+        let midnight = calendar.startOfDay(for: dayStart)
+        let start = midnight == dayStart ? midnight : calendar.dateInterval(of: .hour, for: dayStart)?.start ?? dayStart
+        // Not a fixed 24 h: DST days are 23 or 25 hours long.
+        return start...(calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(24 * 3600))
+    }
 
     /// - Parameters:
     ///   - sleep: Sleep from Health for the same period as `hrv`. Readings
@@ -53,10 +77,11 @@ public struct StressAnalysis: Sendable, Equatable {
             hrv.filter { !scorer.isAffectedByWorkout($0, workouts: workouts) },
             sessions: sessions
         )
-        let isToday = { (reading: HRVSample) in reading.date >= startOfToday && reading.date <= now }
+        let dayStart = Self.dayStart(now: now, sessions: sessions, calendar: calendar)
+        let isToday = { (reading: HRVSample) in reading.date >= dayStart && reading.date <= now }
 
         let todaySleep: [DateInterval] = sessions.compactMap { session -> DateInterval? in
-            let start = max(session.start, startOfToday)
+            let start = max(session.start, dayStart)
             let end = min(session.end, now)
             return end > start ? DateInterval(start: start, end: end) : nil
         }
@@ -64,8 +89,9 @@ public struct StressAnalysis: Sendable, Equatable {
 
         // Apple Watch usually publishes today's resting HR later in the day;
         // until then the score is based on HRV alone.
+        let restingStart = calendar.startOfDay(for: dayStart)
         let todayRestingHR = restingHR
-            .filter { $0.date >= startOfToday && $0.date <= now }
+            .filter { $0.date >= restingStart && $0.date <= now }
             .max { $0.date < $1.date }?
             .bpm
 
@@ -81,6 +107,7 @@ public struct StressAnalysis: Sendable, Equatable {
             let days = Set(readings.awake.filter { $0.date < startOfToday }.map { calendar.startOfDay(for: $0.date) }).count
             return StressAnalysis(
                 status: hrv.isEmpty ? .noData : .collecting(days: days, needed: baselineConfig.minimumDays),
+                dayStart: dayStart,
                 baseline: nil,
                 todayScores: [],
                 todayRestingHR: todayRestingHR,
@@ -98,6 +125,7 @@ public struct StressAnalysis: Sendable, Equatable {
 
         return StressAnalysis(
             status: todayScores.isEmpty ? .noReadingToday : .ready,
+            dayStart: dayStart,
             baseline: baseline,
             todayScores: todayScores,
             todayRestingHR: todayRestingHR,
@@ -137,10 +165,21 @@ public struct StressSnapshot: Codable, Sendable, Equatable {
         )
     }
 
-    /// A reading from an earlier day says nothing about how you are now.
+    /// A reading from an earlier day says nothing about how you are now,
+    /// unless it was taken late last evening.
     public func isCurrent(at now: Date, calendar: Calendar = .current) -> Bool {
-        calendar.isDate(date, inSameDayAs: now)
+        ReadingFreshness(readingDate: date, now: now, calendar: calendar) != .none
     }
+
+    /// When a widget has to stop showing this reading: at midnight, or once
+    /// it is stale if that is later.
+    public func expires(calendar: Calendar = .current) -> Date {
+        let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: date)) ?? date
+        return max(midnight, staleAt)
+    }
+
+    /// One second past the limit: at exactly 4 h a reading still counts as fresh.
+    public var staleAt: Date { date.addingTimeInterval(ReadingFreshness.defaultMaxAge + 1) }
 }
 
 /// What the iPhone sends to the Watch over WatchConnectivity.
@@ -175,20 +214,24 @@ public struct BaselineTransfer: Codable, Sendable, Equatable {
 /// How much a reading still says about "now". Apple Watch takes HRV readings
 /// only a few times a day, so a score can quietly go stale.
 public enum ReadingFreshness: Equatable, Sendable {
-    /// Taken within `maxAge`.
+    /// Taken within `maxAge`, also when midnight has passed since.
     case fresh
     /// Taken today, but more than `maxAge` ago.
     case stale
-    /// No reading from today.
+    /// No reading, or only one from an earlier day.
     case none
 
     public static let defaultMaxAge: TimeInterval = 4 * 3600
 
     public init(readingDate: Date?, now: Date, maxAge: TimeInterval = defaultMaxAge, calendar: Calendar = .current) {
-        guard let readingDate, calendar.isDate(readingDate, inSameDayAs: now) else {
+        guard let readingDate else {
             self = .none
             return
         }
-        self = now.timeIntervalSince(readingDate) <= maxAge ? .fresh : .stale
+        if now.timeIntervalSince(readingDate) <= maxAge {
+            self = .fresh
+        } else {
+            self = calendar.isDate(readingDate, inSameDayAs: now) ? .stale : .none
+        }
     }
 }

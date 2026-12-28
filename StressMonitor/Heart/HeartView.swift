@@ -122,6 +122,14 @@ private struct BloodPressureChart: View {
         }
         .chartForegroundStyleScale([tr("Upper value"): Palette.fixed(0x3F74E3), tr("Lower value"): Palette.fixed(0x807CE6)])
         .chartYScale(domain: 40...180)
+        // Room for the last date, which starts at the newest reading.
+        .chartXScale(range: .plotDimension(endPadding: 32))
+        .chartXAxis {
+            AxisMarks { _ in
+                AxisGridLine()
+                AxisValueLabel(format: .dateTime.month(.defaultDigits).day().locale(L10n.locale))
+            }
+        }
         .frame(height: 180)
     }
 }

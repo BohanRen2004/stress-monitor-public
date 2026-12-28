@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 import StressCore
-import WidgetKit
 
 @MainActor
 @Observable
@@ -131,11 +130,13 @@ final class WatchModel {
             let phoneBaseline = SharedStore.baselineTransfer.flatMap {
                 $0.isFresh(at: now) && $0.isCurrentAlgorithm && $0.baseline.isUsable ? $0.baseline : nil
             }
-            let queryStart = phoneBaseline == nil ? historyStart : startOfToday
+            // After midnight today can go on from yesterday's waking.
+            let readingsStart = min(startOfToday, now.addingTimeInterval(-DailyAnalyzer.lastSleepLimit))
+            let queryStart = phoneBaseline == nil ? historyStart : calendar.startOfDay(for: readingsStart)
             // A workout that ended just before midnight still affects early readings.
             let workoutStart = queryStart.addingTimeInterval(-StressScorer.Config().postWorkoutRecovery)
 
-            async let today = health.hrvSamples(from: startOfToday, to: now)
+            async let today = health.hrvSamples(from: readingsStart, to: now)
             async let restingHR = health.restingHRSamples(from: queryStart, to: now)
             async let workouts = health.workouts(from: workoutStart, to: now)
             // Readings taken asleep are not scored. HealthKit also returns a
@@ -153,7 +154,7 @@ final class WatchModel {
             // readings, skipping the heart rate query for them to save battery.
             var history: [HRVSample] = []
             if phoneBaseline == nil {
-                history = try await health.hrvSamples(from: historyStart, to: startOfToday, withHeartRate: false)
+                history = try await health.hrvSamples(from: historyStart, to: readingsStart, withHeartRate: false)
             }
 
             let todayReadings = try await today
@@ -168,7 +169,7 @@ final class WatchModel {
                 calendar: calendar
             )
             latestHeartRate = try await heartRate
-            todayHRV = todayReadings
+            todayHRV = todayReadings.filter { $0.date >= result.dayStart }
             lastNight = Self.currentSleep(segments: sleepSegments, now: now, calendar: calendar)
             // Extras for the Today cards: a missing permission must not stop the score.
             stepsToday = try? await steps
@@ -231,13 +232,6 @@ final class WatchModel {
         case .ready: phase = .ready
         }
 
-        // Reloading complications spends the widget's daily budget, so only do
-        // it when the reading they show has changed.
-        guard let score = result.current, let baseline = result.baseline else { return }
-        let snapshot = StressSnapshot(score: score, baseline: baseline)
-        if SharedStore.snapshot != snapshot {
-            SharedStore.snapshot = snapshot
-            WidgetCenter.shared.reloadAllTimelines()
-        }
+        SharedStore.publish(result)
     }
 }

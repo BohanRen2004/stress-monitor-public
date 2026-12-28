@@ -55,7 +55,9 @@ struct TrendsView: View {
         return VStack(spacing: 0) {
             Headline(title: headline(patterns), detail: detail(patterns), size: 40, theme: theme)
             Spacer(minLength: 16)
-            BlockColumns(blocks: patterns.blocks, highlighted: selected ?? patterns.mostTenseBlock?.startHour, theme: theme) { hour in
+            BlockColumns(blocks: patterns.blocks, highlighted: selected ?? patterns.mostTenseBlock?.startHour,
+                         // What the headline, the caption and the rows leave free.
+                         room: min(max(size.height - 460, 120), 300), theme: theme) { hour in
                 withAnimation(.snappy) { selected = selected == hour ? nil : hour }
             }
             Text(caption(patterns))
@@ -91,7 +93,7 @@ struct TrendsView: View {
         if let selected, let block = patterns.blocks.first(where: { $0.startHour == selected }) {
             return tr("%@:00 to %@:00: usually %@", "\(block.startHour)", "\(block.endHour)", block.level.headline)
         }
-        return tr("The higher I stand, the tenser you are. Below: the time of day.")
+        return tr("The higher I stand, the tenser you are. Tap me to see that time of day.")
     }
 
     private func blockName(_ hour: Int) -> String {
@@ -183,6 +185,8 @@ extension HabitEffect.Habit {
 private struct BlockColumns: View {
     let blocks: [StressPatterns.HourBlock]
     let highlighted: Int?
+    /// How high the highest column stands.
+    let room: CGFloat
     let theme: Theme
     let select: (Int) -> Void
 
@@ -198,7 +202,7 @@ private struct BlockColumns: View {
                             .frame(maxWidth: 46)
                             .frame(height: height(block))
                             .padding(.top, -5)
-                        Text("\(block.startHour)–\(block.endHour)")
+                        Text(tr("%@–%@h", "\(block.startHour)", "\(block.endHour)"))
                             .font(.footnote.weight(isHighlighted ? .heavy : .medium))
                             .foregroundStyle(isHighlighted ? theme.ink : theme.sub)
                             .monospacedDigit()
@@ -224,7 +228,7 @@ private struct BlockColumns: View {
     /// one goes beyond that.
     private func height(_ block: StressPatterns.HourBlock) -> CGFloat {
         let top = max(47, blocks.map(\.averageScore).max() ?? 0)
-        return max(16, 147 * (block.averageScore - 15) / (top - 15))
+        return max(16, room * (block.averageScore - 15) / (top - 15))
     }
 }
 
@@ -357,19 +361,15 @@ struct MonthView: View {
         DetailPage(theme: theme) {
             if let patterns = model.patterns {
                 VStack(spacing: 0) {
+                    Headline(title: headline(patterns), detail: comparison(patterns), theme: theme).padding(.bottom, 20)
+                    let levels = patterns.days.compactMap(\.level)
                     HStack(spacing: 0) {
-                        SmallBuddy(mood: .calm, title: tr("%@ days", "\(patterns.calmDays)"), word: tr("Relaxed"), theme: theme)
-                        SmallBuddy(mood: .uneasy, title: tr("%@ days", "\(patterns.tenseDays)"), word: tr("Less relaxed"), theme: theme)
+                        ForEach(StressLevel.allCases, id: \.self) { level in
+                            SmallBuddy(mood: BuddyMood(level), title: tr("%@ days", "\(levels.filter { $0 == level }.count)"),
+                                       word: level.word, theme: theme)
+                        }
                     }
-                    .frame(maxWidth: 260)
-                    .padding(.bottom, 12)
-                    Headline(title: headline(patterns), detail: comparison(patterns), theme: theme).padding(.bottom, 28)
-                    PartsBar(parts: StressLevel.allCases.map { level in
-                        PartsBar.Part(name: level.word, value: Double(patterns.levels.count(level)),
-                                      text: "\(Int((patterns.levels.share(level) * 100).rounded()))%", color: level.solid)
-                    }, theme: theme)
-                    SmallPrint(text: tr("Out of %@ measurements while awake", "\(patterns.levels.total)"), theme: theme)
-                        .padding(.vertical, 16)
+                    LevelDays(levels: levels).padding(.vertical, 20)
                     RowLine(theme: theme)
                     LinkRow(title: tr("Earlier months"), theme: theme) { router.open(.months) }
                     RowLine(theme: theme)
@@ -390,7 +390,7 @@ struct MonthView: View {
     private func headline(_ patterns: StressPatterns) -> String {
         patterns.calmDays >= patterns.tenseDays
             ? tr("%@ days were relaxed", "\(patterns.calmDays)")
-            : tr("%@ days were less relaxed", "\(patterns.tenseDays)")
+            : tr("%@ days were on the tense side", "\(patterns.tenseDays)")
     }
 
     private func comparison(_ patterns: StressPatterns) -> String? {
@@ -494,6 +494,11 @@ struct MonthsView: View {
                 } else if !model.months.isEmpty {
                     SmallPrint(text: tr("Green days were relaxed, yellow a bit tense, red tense. Tap a month to see its weeks."), theme: theme)
                         .padding(.top, 16)
+                    if model.months.count <= 2 {
+                        // iOS 27 lets people share only the last 30 days.
+                        SmallPrint(text: tr("Nothing further back? Your iPhone may only let me see the last 30 days. In Settings, under Privacy & Security, Health, you can let me see everything."), theme: theme)
+                            .padding(.top, 12)
+                    }
                 }
             }
         }
@@ -548,7 +553,7 @@ private struct MonthRow: View {
                         .font(.callout)
                         .foregroundStyle(theme.sub)
                 }
-                LevelDays(days: month.days, theme: theme)
+                LevelDays(levels: month.days.map(\.level))
             }
             Image(systemName: isOpen ? "chevron.up" : "chevron.down")
                 .font(.footnote.weight(.bold))
@@ -569,16 +574,15 @@ private struct MonthRow: View {
 
 /// How the days split into relaxed, a bit tense and tense.
 private struct LevelDays: View {
-    let days: [MonthSummary.Day]
-    let theme: Theme
+    let levels: [StressLevel]
 
     var body: some View {
-        let parts = StressLevel.allCases.map { level in (level, days.filter { $0.level == level }.count) }.filter { $0.1 > 0 }
+        let parts = StressLevel.allCases.map { level in (level, levels.filter { $0 == level }.count) }.filter { $0.1 > 0 }
         GeometryReader { proxy in
             let room = proxy.size.width - 3 * CGFloat(max(parts.count - 1, 0))
             HStack(spacing: 3) {
                 ForEach(parts, id: \.0) { level, count in
-                    Capsule().fill(level.solid).frame(width: max(6, room * CGFloat(count) / CGFloat(max(days.count, 1))))
+                    Capsule().fill(level.solid).frame(width: max(6, room * CGFloat(count) / CGFloat(max(levels.count, 1))))
                 }
             }
         }
