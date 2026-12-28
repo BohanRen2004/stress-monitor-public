@@ -23,16 +23,8 @@ enum TalkEngine {
         case unsupported
     }
 
-    /// The language the app is showing, in which the answer must be.
-    private static var isChinese: Bool {
-        switch AppLanguage.current {
-        case .simplifiedChinese: true
-        case .english: false
-        case .system: Bundle.main.preferredLocalizations.first?.hasPrefix("zh") ?? false
-        }
-    }
-
-    private static var localeIdentifier: String { isChinese ? "zh_CN" : "en_US" }
+    /// The answer must be in the language the app is showing.
+    private static var localeIdentifier: String { L10n.isChinese ? "zh_CN" : "en_US" }
 
     static var status: Status {
         // Demo data shows the screen as on a supported iPhone; its answers are fixed.
@@ -60,7 +52,7 @@ enum TalkEngine {
         if #available(iOS 26.0, *) {
             return OnDeviceTalk(instructions: TalkPrompt.instructions(
                 facts: facts,
-                languageName: isChinese ? "Simplified Chinese" : "English",
+                languageName: L10n.isChinese ? "Simplified Chinese" : "English",
                 localeIdentifier: localeIdentifier
             ))
         }

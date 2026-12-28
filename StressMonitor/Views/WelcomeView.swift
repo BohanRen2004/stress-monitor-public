@@ -29,26 +29,26 @@ struct WelcomeView: View {
         VStack(spacing: 16) {
             TabView(selection: $page) {
                 WelcomePage(
-                    title: tr("My face is your stress"),
-                    message: tr("One look and you know: am I tense, or relaxed? And when it is time for a break."),
+                    title: tr("My face shows your stress"),
+                    message: tr("One look tells you if you’re stressed or calm, and when it’s time for a break."),
                     theme: .tense
                 ) {
                     HStack(alignment: .bottom, spacing: 0) {
-                        SmallBuddy(mood: .calm, title: tr("Relaxed"), word: "", theme: .tense)
+                        SmallBuddy(mood: .calm, title: tr("Calm"), word: "", theme: .tense)
                         Buddy(mood: .tense, isLively: true).frame(width: 170, height: 170)
-                        SmallBuddy(mood: .uneasy, title: tr("A bit tense"), word: "", theme: .tense)
+                        SmallBuddy(mood: .uneasy, title: tr("A bit stressed"), word: "", theme: .tense)
                     }
                 }.tag(0)
                 WelcomePage(
                     title: tr("Just wear your watch"),
-                    message: tr("It measures by itself while you sit still. I need about 7 days to get to know you. After that, your stress shows up on its own."),
+                    message: tr("It takes readings on its own while you sit still. Give me about 7 days to get to know you, and then you’ll see your stress here."),
                     theme: .calm
                 ) {
                     Buddy(mood: .calm, isLively: true).frame(width: 230, height: 230)
                 }.tag(1)
                 WelcomePage(
-                    title: tr("Your data stays with you"),
-                    message: tr("Next, your iPhone asks what I may read. Please turn everything on: what is off, I cannot see. If it asks how far back, pick everything. No account, nothing is uploaded."),
+                    title: tr("Your data stays yours"),
+                    message: tr("Next, your iPhone will ask what I can read. Please turn everything on, because I can’t see what’s off. If it asks how far back, choose all of it. No account, no uploads."),
                     theme: .rested
                 ) {
                     Buddy(mood: .rested, isLively: true).frame(width: 230, height: 230)

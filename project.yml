@@ -61,8 +61,8 @@ targets:
         UILaunchScreen: {}
         UIRequiredDeviceCapabilities: [healthkit]
         # The app never writes to Health; App Store validation still expects the string.
-        NSHealthUpdateUsageDescription: "Phewy does not write any data to Health."
-        NSHealthShareUsageDescription: "Phewy reads your heart rate variability, heart rate, resting heart rate and workouts to estimate physiological stress compared with your own baseline. It also reads sleep, all-day heart rate, respiratory rate, blood oxygen, wrist temperature during sleep, steps, time in daylight, exercise minutes, cardio fitness, age and sex for recovery, strain, sleep and body age, compares your body with your usual when you tell it how you feel, and shows your ECG recordings and blood pressure readings. Your data stays on your devices."
+        NSHealthUpdateUsageDescription: "Phewy doesn't write any data to Health."
+        NSHealthShareUsageDescription: "Phewy uses your heart rate variability, heart rate, resting heart rate, and workouts to estimate your stress compared with your own usual. It uses your sleep, all-day heart rate, breathing rate, blood oxygen, wrist temperature during sleep, steps, time in daylight, exercise minutes, cardio fitness, age, and sex to show recovery, activity, sleep, and body age, and to check what's different when you say you feel off. It also shows your ECG recordings and blood pressure readings. Your data stays on your devices."
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
@@ -151,8 +151,8 @@ targets:
         WKBackgroundModes: [mindfulness]
         WKCompanionAppBundleIdentifier: $(APP_BUNDLE_ID)
         AppGroupID: $(APP_GROUP_ID)
-        NSHealthShareUsageDescription: "Phewy reads your heart rate variability, heart rate, resting heart rate, workouts and sleep to estimate physiological stress compared with your own baseline, and your steps and time in daylight for today's overview. Your data stays on your devices."
-        NSHealthUpdateUsageDescription: "Phewy does not write any data to Health."
+        NSHealthShareUsageDescription: "Phewy uses your heart rate variability, heart rate, resting heart rate, workouts, and sleep to estimate your stress compared with your own usual, and shows today's steps and time in daylight. Your data stays on your devices."
+        NSHealthUpdateUsageDescription: "Phewy doesn't write any data to Health."
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).watchkitapp

@@ -15,7 +15,7 @@ struct StressWidget: Widget {
             StressWidgetView(entry: entry).widgetURL(HomeWidgetView.todayURL)
         }
         .configurationDisplayName(tr("Phewy"))
-        .description(tr("My face shows how tense you are right now."))
+        .description(tr("My face shows how stressed you are right now."))
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }

@@ -38,9 +38,9 @@ struct SettingsView: View {
                     RowLine(theme: theme)
                     languages
                     RowLine(theme: theme)
-                    LinkRow(title: tr("Put me on your Home Screen"), theme: theme) { path.append(.widget) }
+                    LinkRow(title: tr("Add me to your Home Screen"), theme: theme) { path.append(.widget) }
                     RowLine(theme: theme)
-                    LinkRow(title: tr("See the introduction again"), theme: theme) { showsWelcome = true }
+                    LinkRow(title: tr("See the intro again"), theme: theme) { showsWelcome = true }
                     RowLine(theme: theme)
                     WebRow(title: tr("How I work out your stress"), theme: theme) { openURL(AppLinks.howItWorks) }
                     RowLine(theme: theme)
@@ -50,9 +50,9 @@ struct SettingsView: View {
                     RowLine(theme: theme)
                     extras
                     version
-                    SmallPrint(text: tr("Your health data stays on your devices. No account, nothing is uploaded."), theme: theme)
+                    SmallPrint(text: tr("Your health data stays on your devices. No account, no uploads."), theme: theme)
                         .padding(.top, 14)
-                    SmallPrint(text: tr("My scores are estimates, not medical measurements. Ask a doctor before you decide anything about your health."), theme: theme)
+                    SmallPrint(text: tr("My scores are estimates, not medical measurements. Talk to a doctor before making any medical decisions."), theme: theme)
                         .padding(.top, 10)
                 }
             }
@@ -87,7 +87,7 @@ struct SettingsView: View {
                 ForEach(AppLanguage.allCases) { Text($0.displayName).tag($0) }
             }
             .pickerStyle(.segmented)
-            Text(tr("The Apple Watch app follows the language of your Apple Watch."))
+            Text(tr("On Apple Watch, I use your watch’s language."))
                 .font(.subheadline)
                 .foregroundStyle(theme.sub)
         }
@@ -165,17 +165,17 @@ private struct WidgetGuide: View {
         let shown = (DemoLaunch.isEnabled ? nil : SharedStore.snapshot?.fresh(at: .now)) ?? .example
         DetailPage(theme: theme) {
             VStack(spacing: 0) {
-                Headline(title: tr("Put me on your Home Screen"), detail: tr("One look, without opening the app"), theme: theme)
+                Headline(title: tr("Add me to your Home Screen"), detail: tr("See your stress without opening the app"), theme: theme)
                     .padding(.bottom, 22)
                 sample(shown, size: .medium).frame(maxWidth: 338, minHeight: 158, maxHeight: 158)
                 sample(shown, size: .small).frame(width: 158, height: 158).padding(.top, 16)
                 StepList(steps: [
-                    tr("On the Home Screen, touch and hold an empty spot until the apps jiggle"),
-                    tr("Tap Edit at the top left, then Add Widget"),
-                    tr("Search for %@, pick a size and add it", appName),
+                    tr("On your Home Screen, touch and hold an empty spot until the apps jiggle"),
+                    tr("Tap Edit in the top left, then Add Widget"),
+                    tr("Search for %@, pick a size, and tap Add Widget", appName),
                 ], theme: theme)
                 .padding(.vertical, 26)
-                SmallPrint(text: tr("I also fit on the Lock Screen: touch and hold it, tap Customize, then add a widget."), theme: theme)
+                SmallPrint(text: tr("I fit on your Lock Screen too. Touch and hold it, tap Customize, then add a widget."), theme: theme)
                     .padding(.bottom, 24)
                 MainButton(title: tr("Got it"), theme: theme, action: onDone)
             }

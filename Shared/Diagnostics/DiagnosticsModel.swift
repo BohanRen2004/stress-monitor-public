@@ -35,7 +35,7 @@ final class DiagnosticsModel {
 
     func load() async {
         guard HKHealthStore.isHealthDataAvailable() else {
-            message = tr("Health data is not available on this device.")
+            message = tr("This device has no health data.")
             return
         }
         isBusy = true

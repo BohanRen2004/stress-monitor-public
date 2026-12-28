@@ -30,7 +30,7 @@ struct ECGDetailView: View {
                     }
                 }
             } footer: {
-                Text(tr("Swipe sideways to see the whole recording. One gap between lines is 1 second."))
+                Text(tr("Swipe sideways to see the whole recording. Each gap between lines is 1 second."))
             }
 
             Section {
@@ -42,14 +42,14 @@ struct ECGDetailView: View {
                     LabeledContent(tr("Average heart rate"), value: tr("%@ bpm", "\(Int(bpm.rounded()))"))
                 }
                 if let stressScore {
-                    LabeledContent(tr("Stress at the time")) {
-                        Text(stressScore.level.headline)
+                    LabeledContent(tr("Your stress then")) {
+                        Text(stressScore.level.phrase)
                     }
                 } else {
-                    LabeledContent(tr("Stress at the time"), value: tr("Not measured"))
+                    LabeledContent(tr("Your stress then"), value: tr("No reading"))
                 }
             } footer: {
-                Text(tr("The result comes from Apple's ECG app. I do not analyze your heart rhythm. If you feel unwell, see a doctor."))
+                Text(tr("This result comes from Apple’s ECG app. I don’t analyze your heart rhythm. If you feel unwell, see a doctor."))
             }
         }
         .scrollContentBackground(.hidden)
@@ -59,7 +59,7 @@ struct ECGDetailView: View {
         .task {
             do {
                 points = try await heart.waveform(for: recording)
-                if points.isEmpty { error = tr("This recording has no waveform data.") }
+                if points.isEmpty { error = tr("This recording has no chart to show.") }
             } catch {
                 self.error = error.localizedDescription
             }

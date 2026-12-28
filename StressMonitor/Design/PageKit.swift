@@ -527,9 +527,10 @@ struct WaitingContent: View {
     }
 }
 
-/// "9 in the morning", "2 in the afternoon".
+/// "9 AM", "2 PM", "noon". Chinese names the part of the day instead.
 func hourName(_ hour: Int) -> String {
-    switch hour {
+    if !L10n.isChinese, hour != 0, hour != 12 { return clockHour(hour) }
+    return switch hour {
     case 0: tr("midnight")
     case 1..<5: tr("%@ at night", "\(hour)")
     case 5..<12: tr("%@ in the morning", "\(hour)")

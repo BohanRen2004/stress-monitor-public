@@ -55,7 +55,7 @@ struct AccessoryStressView: View {
     /// An old reading does not pass for "now": the character turns grey.
     private var fresh: StressSnapshot? { entry.snapshot?.fresh(at: entry.date) }
 
-    private var title: String { fresh?.level.headline ?? tr("Not measured") }
+    private var title: String { fresh?.level.headline ?? tr("No reading") }
 
     /// The same character as in the app. On faces that tint everything it is
     /// drawn in one colour, so the face stays readable.

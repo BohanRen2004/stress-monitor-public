@@ -31,20 +31,20 @@ struct TrendsView: View {
     private func content(size: CGSize) -> some View {
         switch model.phase {
         case .idle, .loading:
-            WaitingContent(title: tr("One moment"), detail: tr("Looking at the last 30 days"), size: size)
+            WaitingContent(title: tr("One moment…"), detail: tr("Looking at the last 30 days"), size: size)
         case .unavailable:
-            WaitingContent(title: tr("I need an iPhone with an Apple Watch"), detail: tr("Health data is not available on this device."), size: size)
+            WaitingContent(title: tr("I need an iPhone with an Apple Watch"), detail: tr("This device has no health data."), size: size)
         case .failed(let message):
-            WaitingContent(title: tr("I could not read your health data"), detail: message,
+            WaitingContent(title: tr("I couldn’t read your health data"), detail: message,
                            button: tr("Try again"), action: { Task { await model.load() } }, size: size)
         case .noData:
             NoDataContent(size: size) { await model.load() }
         case .collecting(let days, let needed):
-            WaitingContent(title: tr("I am getting to know you"),
-                           detail: tr("Day %@ of %@. Keep wearing your watch; your stress shows up here by itself.", "\(days)", "\(needed)"),
+            WaitingContent(title: tr("I’m getting to know you"),
+                           detail: tr("Day %@ of %@. Just keep wearing your watch. Your stress will show up here.", "\(days)", "\(needed)"),
                            size: size)
         case .empty:
-            WaitingContent(title: tr("Nothing in the last 30 days"), detail: tr("Wear your watch while you are awake, and I will start again."), size: size)
+            WaitingContent(title: tr("No readings in the last 30 days"), detail: tr("Wear your watch while you’re awake and I’ll pick it back up."), size: size)
         case .loaded:
             if let patterns = model.patterns { loaded(patterns, size: size) }
         }
@@ -69,7 +69,7 @@ struct TrendsView: View {
             Spacer(minLength: 16)
             LinkRow(title: tr("Last 7 days"), value: weekAnswer(patterns), theme: theme) { router.open(.week) }
             RowLine(theme: theme)
-            LinkRow(title: tr("Last 30 days"), value: tr("%@ relaxed days", "\(patterns.calmDays)"), theme: theme) { router.open(.month) }
+            LinkRow(title: tr("Last 30 days"), value: patterns.calmDays == 1 ? tr("1 calm day") : tr("%@ calm days", "\(patterns.calmDays)"), theme: theme) { router.open(.month) }
             RowLine(theme: theme)
             LinkRow(title: impact.title, value: impact.value, theme: theme) { router.open(.impact) }
         }
@@ -79,21 +79,21 @@ struct TrendsView: View {
 
     private func headline(_ patterns: StressPatterns) -> String {
         guard let tense = patterns.mostTenseBlock else { return tr("No time of day stands out") }
-        if tense.level == .low { return tr("You are relaxed most of the day") }
-        return tr("Tensest %@", blockName(tense.startHour))
+        if tense.level == .low { return tr("You’re calm most of the day") }
+        return tr("Most stressed %@", blockName(tense.startHour))
     }
 
     private func detail(_ patterns: StressPatterns) -> String {
         guard let tense = patterns.mostTenseBlock else { return tr("Over the last 30 days") }
-        if tense.level == .low { return tr("A little less so from %@:00 to %@:00", "\(tense.startHour)", "\(tense.endHour)") }
-        return tr("Last 30 days: highest from %@:00 to %@:00", "\(tense.startHour)", "\(tense.endHour)")
+        if tense.level == .low { return tr("Slightly more stress from %@ to %@", clockHour(tense.startHour), clockHour(tense.endHour)) }
+        return tr("Last 30 days: highest from %@ to %@", clockHour(tense.startHour), clockHour(tense.endHour))
     }
 
     private func caption(_ patterns: StressPatterns) -> String {
         if let selected, let block = patterns.blocks.first(where: { $0.startHour == selected }) {
-            return tr("%@:00 to %@:00: usually %@", "\(block.startHour)", "\(block.endHour)", block.level.headline)
+            return tr("%@ to %@: usually %@", clockHour(block.startHour), clockHour(block.endHour), block.level.phrase)
         }
-        return tr("The higher I stand, the tenser you are. Tap me to see that time of day.")
+        return tr("The higher I stand, the more stressed you are. Tap me for details.")
     }
 
     private func blockName(_ hour: Int) -> String {
@@ -102,10 +102,10 @@ struct TrendsView: View {
         case 3: tr("before dawn")
         case 6: tr("early in the morning")
         case 9: tr("in the morning")
-        case 12: tr("around noon")
+        case 12: tr("around midday")
         case 15: tr("in the afternoon")
         case 18: tr("in the evening")
-        default: tr("late in the evening")
+        default: tr("late at night")
         }
     }
 
@@ -115,10 +115,10 @@ struct TrendsView: View {
             let live = day.day == today ? stress.daySummary?.averageScore : nil
             return (live ?? day.averageScore).map { (day.day, $0) }
         }
-        guard let worst = week.max(by: { $0.score < $1.score }) else { return tr("Not measured") }
-        if StressLevel(score: Int(worst.score.rounded())) == .low { return tr("relaxed all along") }
-        if worst.day == today { return tr("tensest today") }
-        return tr("tensest on %@", worst.day.formatted(.dateTime.weekday(.abbreviated).locale(L10n.locale)))
+        guard let worst = week.max(by: { $0.score < $1.score }) else { return tr("No reading") }
+        if StressLevel(score: Int(worst.score.rounded())) == .low { return tr("calm all week") }
+        if worst.day == today { return tr("most stressed today") }
+        return tr("most stressed on %@", worst.day.formatted(.dateTime.weekday(.abbreviated).locale(L10n.locale)))
     }
 
     private var impact: (title: String, value: String) {
@@ -127,29 +127,29 @@ struct TrendsView: View {
         if let clear = effects.first(where: \.isClear) { return (title, clear.habit.shortAnswer(helps: clear.relief > 0)) }
         let impacts = JournalAnalyzer.impacts(journal: WellbeingLog.shared.record.journal, days: today.report?.days ?? [])
         guard let strongest = impacts.max(by: { abs($0.difference) < abs($1.difference) }) else {
-            return (title, tr("not known yet"))
+            return (title, tr("still learning"))
         }
         let isSure = strongest.daysWith >= JournalAnalyzer.daysToBeSure
-        return (tr("Effect of: %@", strongest.tag.title), isSure ? impactText(strongest.difference) : tr("too early to say"))
+        return (tr("%@, next day", strongest.tag.title), isSure ? impactText(strongest.difference) : tr("too early to say"))
     }
 }
 
 /// The morning after, in words: 0 to 100 points mean nothing to most people.
 func impactText(_ difference: Double) -> String {
     switch difference {
-    case ..<(-10): tr("much less recovered")
-    case ..<(-3): tr("a little less recovered")
+    case ..<(-10): tr("much less rested")
+    case ..<(-3): tr("a bit less rested")
     case ...3: tr("about the same")
-    case ...10: tr("a little better recovered")
-    default: tr("much better recovered")
+    case ...10: tr("a bit more rested")
+    default: tr("much more rested")
     }
 }
 
 extension HabitEffect.Habit {
     var title: String {
         switch self {
-        case .enoughSleep: tr("Slept 7 hours or more")
-        case .daylight: tr("20 minutes of sun or more")
+        case .enoughSleep: tr("Slept 7+ hours")
+        case .daylight: tr("20+ minutes of daylight")
         case .moreSteps: tr("Walked more than usual")
         }
     }
@@ -157,25 +157,25 @@ extension HabitEffect.Habit {
     /// The other side of the comparison.
     var opposite: String {
         switch self {
-        case .enoughSleep: tr("Slept less")
-        case .daylight: tr("Less sun")
+        case .enoughSleep: tr("Slept less than 7 hours")
+        case .daylight: tr("Less daylight")
         case .moreSteps: tr("Walked less")
         }
     }
 
     func headline(helps: Bool) -> String {
         switch self {
-        case .enoughSleep: helps ? tr("You are calmer after enough sleep") : tr("You are tenser after long sleep")
-        case .daylight: helps ? tr("You are calmer on sunny days out") : tr("You are tenser on days outdoors")
-        case .moreSteps: helps ? tr("You are calmer when you walk more") : tr("You are tenser when you walk more")
+        case .enoughSleep: helps ? tr("You’re calmer when you sleep enough") : tr("You’re more stressed after long sleep")
+        case .daylight: helps ? tr("You’re calmer when you get daylight") : tr("You’re more stressed on days outside")
+        case .moreSteps: helps ? tr("You’re calmer when you walk more") : tr("You’re more stressed when you walk more")
         }
     }
 
     func shortAnswer(helps: Bool) -> String {
         switch self {
-        case .enoughSleep: helps ? tr("calmer after enough sleep") : tr("tenser after long sleep")
-        case .daylight: helps ? tr("calmer with some sun") : tr("tenser on days outdoors")
-        case .moreSteps: helps ? tr("calmer when you walk more") : tr("tenser when you walk more")
+        case .enoughSleep: helps ? tr("calmer with enough sleep") : tr("more stressed after long sleep")
+        case .daylight: helps ? tr("calmer with daylight") : tr("more stressed on days outside")
+        case .moreSteps: helps ? tr("calmer when you walk more") : tr("more stressed when you walk more")
         }
     }
 }
@@ -202,7 +202,8 @@ private struct BlockColumns: View {
                             .frame(maxWidth: 46)
                             .frame(height: height(block))
                             .padding(.top, -5)
-                        Text(tr("%@–%@h", "\(block.startHour)", "\(block.endHour)"))
+                        // Six ranges with AM and PM do not fit; the start is enough.
+                        Text(L10n.isChinese ? tr("%@–%@", "\(block.startHour)", "\(block.endHour)") : clockHour(block.startHour))
                             .font(.footnote.weight(isHighlighted ? .heavy : .medium))
                             .foregroundStyle(isHighlighted ? theme.ink : theme.sub)
                             .monospacedDigit()
@@ -215,7 +216,7 @@ private struct BlockColumns: View {
                 }
                 .buttonStyle(Press())
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(block.startHour):00–\(block.endHour):00")
+                .accessibilityLabel("\(clockHour(block.startHour)) – \(clockHour(block.endHour))")
                 .accessibilityValue(block.level.word)
                 .accessibilityAddTraits(.isButton)
             }
@@ -251,7 +252,7 @@ struct WeekView: View {
                 let calm = levels.filter { $0 == .low }.count
                 VStack(spacing: 0) {
                     Headline(title: headline(calm: calm, measured: levels.count),
-                             detail: tr("Stress was low on %@ of %@ days", "\(calm)", "\(levels.count)"), theme: theme)
+                             detail: tr("Calm on %@ of %@ days", "\(calm)", "\(levels.count)"), theme: theme)
                         .padding(.bottom, 20)
                     ForEach(days) { day in
                         Button { router.openDay(day.day) } label: {
@@ -274,10 +275,10 @@ struct WeekView: View {
     }
 
     private func headline(calm: Int, measured: Int) -> String {
-        guard measured > 0 else { return tr("Nothing measured yet") }
-        if calm * 3 >= measured * 2 { return tr("Mostly relaxed lately") }
-        if calm * 3 <= measured { return tr("Quite tense lately") }
-        return tr("Ups and downs lately")
+        guard measured > 0 else { return tr("No readings yet") }
+        if calm * 3 >= measured * 2 { return tr("Mostly calm lately") }
+        if calm * 3 <= measured { return tr("Pretty stressed lately") }
+        return tr("Some ups and downs lately")
     }
 }
 
@@ -318,7 +319,7 @@ private struct RecapRows: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(tr("Against the week before"))
+            Text(tr("Compared with the week before"))
                 .font(.title2.weight(.heavy))
                 .foregroundStyle(theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -331,7 +332,7 @@ private struct RecapRows: View {
             RowLine(theme: theme)
             FactRow(title: tr("Activity"), value: change(recap.strain, up: tr("more"), down: tr("less"), least: 0.5), theme: theme)
             RowLine(theme: theme)
-            FactRow(title: tr("Breathing with me"), value: tr("%@ min", "\(breathingMinutes)"), theme: theme)
+            FactRow(title: tr("Breathing exercises"), value: tr("%@ min", "\(breathingMinutes)"), theme: theme)
         }
     }
 
@@ -344,7 +345,7 @@ private struct RecapRows: View {
 
     /// A change smaller than `least` is noise.
     private func change(_ metric: WeeklyRecap.Metric, up: String, down: String, least: Double) -> String {
-        guard let change = metric.change else { return tr("nothing to compare") }
+        guard let change = metric.change else { return tr("not enough data") }
         if abs(change) < least { return tr("about the same") }
         return change > 0 ? up : down
     }
@@ -365,22 +366,23 @@ struct MonthView: View {
                     let levels = patterns.days.compactMap(\.level)
                     HStack(spacing: 0) {
                         ForEach(StressLevel.allCases, id: \.self) { level in
-                            SmallBuddy(mood: BuddyMood(level), title: tr("%@ days", "\(levels.filter { $0 == level }.count)"),
+                            let count = levels.filter { $0 == level }.count
+                            SmallBuddy(mood: BuddyMood(level), title: count == 1 ? tr("1 day") : tr("%@ days", "\(count)"),
                                        word: level.word, theme: theme)
                         }
                     }
                     LevelDays(levels: levels).padding(.vertical, 20)
                     RowLine(theme: theme)
-                    LinkRow(title: tr("Earlier months"), theme: theme) { router.open(.months) }
+                    LinkRow(title: tr("See earlier months"), theme: theme) { router.open(.months) }
                     RowLine(theme: theme)
-                    DailyLine(title: tr("HRV"), detail: { tr("%@ ms on average. Higher is more relaxed.", $0) },
+                    DailyLine(title: tr("HRV"), detail: { tr("%@ ms on average. Higher is calmer.", $0) },
                               days: patterns.days, value: \.averageHRVMs, average: patterns.hrv.all, least: { $0 * 0.08 },
                               higher: tr("higher this week"), lower: tr("lower this week"), tint: Palette.fixed(0x3DB58B), theme: theme)
                     RowLine(theme: theme)
-                    DailyLine(title: tr("Heartbeat at rest"), detail: { tr("%@ beats a minute on average. Lower is more relaxed.", $0) },
+                    DailyLine(title: tr("Resting heart rate"), detail: { tr("%@ beats per minute on average. Lower is calmer.", $0) },
                               days: patterns.days, value: \.restingHR, average: patterns.restingHR.all, least: { _ in 2 },
                               higher: tr("faster this week"), lower: tr("slower this week"), tint: Palette.fixed(0xF4683F), theme: theme)
-                    SmallPrint(text: tr("Every day is compared with what is usual for you now. These are estimates, not medical measurements."), theme: theme)
+                    SmallPrint(text: tr("Every day is compared with your usual right now. These are estimates, not medical measurements."), theme: theme)
                         .padding(.top, 8)
                 }
             }
@@ -388,18 +390,19 @@ struct MonthView: View {
     }
 
     private func headline(_ patterns: StressPatterns) -> String {
-        patterns.calmDays >= patterns.tenseDays
-            ? tr("%@ days were relaxed", "\(patterns.calmDays)")
-            : tr("%@ days were on the tense side", "\(patterns.tenseDays)")
+        if patterns.calmDays >= patterns.tenseDays {
+            return patterns.calmDays == 1 ? tr("You had 1 calm day") : tr("You had %@ calm days", "\(patterns.calmDays)")
+        }
+        return patterns.tenseDays == 1 ? tr("You had 1 stressful day") : tr("You had %@ stressful days", "\(patterns.tenseDays)")
     }
 
     private func comparison(_ patterns: StressPatterns) -> String? {
         guard let previous = patterns.previousCalmDays else { return tr("Over the last 30 days") }
         let change = patterns.calmDays - previous
-        if change == 0 { return tr("As many relaxed days as the 30 days before") }
+        if change == 0 { return tr("The same number of calm days as the 30 days before") }
         return change > 0
-            ? tr("%@ more relaxed days than the 30 days before", "\(change)")
-            : tr("%@ fewer relaxed days than the 30 days before", "\(-change)")
+            ? tr("Calm days: %@ more than the 30 days before", "\(change)")
+            : tr("Calm days: %@ fewer than the 30 days before", "\(-change)")
     }
 }
 
@@ -453,9 +456,9 @@ private struct DailyLine: View {
 
     private var summary: String {
         let week = days.suffix(7).compactMap { $0[keyPath: value] }
-        guard let average, !week.isEmpty else { return tr("Not measured") }
+        guard let average, !week.isEmpty else { return tr("No reading") }
         let difference = week.reduce(0, +) / Double(week.count) - average
-        if abs(difference) < least(average) { return tr("this week as usual") }
+        if abs(difference) < least(average) { return tr("as usual this week") }
         return difference > 0 ? higher : lower
     }
 }
@@ -488,15 +491,15 @@ struct MonthsView: View {
                 if model.isLoadingMonths {
                     HStack(spacing: 10) {
                         ProgressView()
-                        Text(tr("Looking further back")).font(.callout).foregroundStyle(theme.sub)
+                        Text(tr("Looking further back…")).font(.callout).foregroundStyle(theme.sub)
                     }
                     .padding(.vertical, 20)
                 } else if !model.months.isEmpty {
-                    SmallPrint(text: tr("Green days were relaxed, yellow a bit tense, red tense. Tap a month to see its weeks."), theme: theme)
+                    SmallPrint(text: tr("Green days were calm, yellow a bit stressful, and red stressful. Tap a month to see its weeks."), theme: theme)
                         .padding(.top, 16)
                     if model.months.count <= 2 {
                         // iOS 27 lets people share only the last 30 days.
-                        SmallPrint(text: tr("Nothing further back? Your iPhone may only let me see the last 30 days. In Settings, under Privacy & Security, Health, you can let me see everything."), theme: theme)
+                        SmallPrint(text: tr("Nothing earlier? Your iPhone may only be sharing the last 30 days with me. To share more, open Settings, then Privacy & Security, then Health."), theme: theme)
                             .padding(.top, 12)
                     }
                 }
@@ -523,17 +526,17 @@ struct MonthsView: View {
     }
 
     private var headline: String {
-        guard let comparison else { return model.isLoadingMonths && model.months.isEmpty ? tr("One moment") : tr("Your months") }
+        guard let comparison else { return model.isLoadingMonths && model.months.isEmpty ? tr("One moment…") : tr("Your months") }
         switch comparison.change {
         case .calmer: return tr("Calmer than last month")
-        case .same: return tr("Much like last month")
-        case .tenser: return tr("Tenser than last month")
+        case .same: return tr("About the same as last month")
+        case .tenser: return tr("More stressful than last month")
         }
     }
 
     private var detail: String? {
         guard let comparison else { return nil }
-        return tr("Up to day %@: %@ relaxed days, last month %@", "\(comparison.throughDay)", "\(comparison.calmDays)",
+        return tr("Calm days by day %@: %@, vs. %@ last month", "\(comparison.throughDay)", "\(comparison.calmDays)",
                   "\(comparison.previousCalmDays)")
     }
 }
@@ -549,7 +552,7 @@ private struct MonthRow: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(name).font(.body.weight(.heavy)).foregroundStyle(theme.ink)
-                    Text(tr("%@ of %@ days relaxed", "\(month.count(.low))", "\(month.days.count)"))
+                    Text(tr("%@ of %@ days calm", "\(month.count(.low))", "\(month.days.count)"))
                         .font(.callout)
                         .foregroundStyle(theme.sub)
                 }
@@ -600,7 +603,7 @@ private struct WeekOfMonthRow: View {
             Buddy(mood: week.level.map { BuddyMood($0) } ?? .unsure).frame(width: 36, height: 36)
             Text(dates).font(.callout.weight(.bold)).foregroundStyle(theme.ink)
             Spacer(minLength: 8)
-            Text(week.days.isEmpty ? tr("Not measured") : tr("%@ of %@ days relaxed", "\(week.calmDays)", "\(week.days.count)"))
+            Text(week.days.isEmpty ? tr("No reading") : tr("%@ of %@ days calm", "\(week.calmDays)", "\(week.days.count)"))
                 .font(.callout)
                 .foregroundStyle(theme.sub)
         }
@@ -610,7 +613,7 @@ private struct WeekOfMonthRow: View {
     }
 
     private var dates: String {
-        week.firstDay == week.lastDay ? tr("Day %@", "\(week.firstDay)") : tr("Days %@ to %@", "\(week.firstDay)", "\(week.lastDay)")
+        week.firstDay == week.lastDay ? tr("Day %@", "\(week.firstDay)") : tr("Days %@–%@", "\(week.firstDay)", "\(week.lastDay)")
     }
 }
 
@@ -633,28 +636,28 @@ struct ImpactView: View {
             VStack(spacing: 0) {
                 if let clear {
                     Headline(title: clear.habit.headline(helps: clear.relief > 0),
-                             detail: tr("I found this in Health. Nothing to note."), theme: theme)
+                             detail: tr("I found this in your Health data. No logging needed."), theme: theme)
                     EffectColumns(effect: clear, theme: theme).padding(.top, 20)
-                    SmallPrint(text: tr("The higher I stand, the tenser you were."), theme: theme).padding(.top, 10)
+                    SmallPrint(text: tr("The higher I stand, the more stressed you were."), theme: theme).padding(.top, 10)
                 } else {
                     Buddy(mood: .unsure, isLively: true).frame(width: 140, height: 140)
-                    Headline(title: effects.isEmpty ? tr("I do not know yet") : tr("Nothing stands out so far"),
+                    Headline(title: effects.isEmpty ? tr("I don’t know yet") : tr("Nothing stands out so far"),
                              detail: effects.isEmpty
-                                ? tr("Keep wearing your watch, also to bed. After a few weeks I can compare your days.")
-                                : tr("Sleep, sun and steps make little difference to your stress."), theme: theme)
+                                ? tr("Keep wearing your watch, even to bed. In a few weeks, I can compare your days.")
+                                : tr("Sleep, daylight, and steps don’t seem to change your stress much."), theme: theme)
                 }
 
                 VStack(spacing: 0) {
                     ForEach(effects.filter { $0.habit != clear?.habit }) { effect in
                         FactRow(title: effect.habit.title, value: answer(effect),
-                                detail: tr("%@ days, against %@ others", "\(effect.with.days)", "\(effect.without.days)"), theme: theme)
+                                detail: tr("Days compared: %@ with, %@ without", "\(effect.with.days)", "\(effect.without.days)"), theme: theme)
                         RowLine(theme: theme)
                     }
                 }
                 .padding(.top, 14)
 
                 if !impacts.isEmpty {
-                    Text(tr("From your notes: the morning after"))
+                    Text(tr("From your log: the morning after"))
                         .font(.title2.weight(.heavy))
                         .foregroundStyle(theme.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -663,22 +666,22 @@ struct ImpactView: View {
                         FactRow(title: impact.tag.title,
                                 value: impact.daysWith >= JournalAnalyzer.daysToBeSure
                                     ? impactText(impact.difference) : tr("maybe %@", impactText(impact.difference)),
-                                detail: tr("%@ days, against %@ others", "\(impact.daysWith)", "\(impact.daysWithout)"), theme: theme)
+                                detail: tr("Days compared: %@ with, %@ without", "\(impact.daysWith)", "\(impact.daysWithout)"), theme: theme)
                         RowLine(theme: theme)
                     }
                 }
                 if !effects.isEmpty || !impacts.isEmpty {
-                    SmallPrint(text: tr("This is a pattern, not proof that one causes the other."), theme: theme).padding(.top, 18)
+                    SmallPrint(text: tr("This is a pattern, not proof of a cause."), theme: theme).padding(.top, 18)
                 }
                 Spacer(minLength: 24)
-                MainButton(title: tr("Note coffee or alcohol"), theme: theme) { router.open(.journal) }
+                MainButton(title: tr("Log coffee or alcohol"), theme: theme) { router.open(.journal) }
             }
         }
     }
 
     private func answer(_ effect: HabitEffect) -> String {
         if abs(effect.relief) < HabitAnalyzer.clearDifference { return tr("about the same") }
-        return effect.relief > 0 ? tr("a little calmer") : tr("a little tenser")
+        return effect.relief > 0 ? tr("a bit calmer") : tr("a bit more stressed")
     }
 }
 
@@ -702,7 +705,7 @@ private struct EffectColumns: View {
                 .frame(width: 92, height: height(side))
                 .padding(.top, -9)
             Text(title).font(.body.weight(.bold)).foregroundStyle(theme.ink).padding(.top, 12)
-            Text(tr("%@ of %@ days relaxed", "\(side.calmDays)", "\(side.days)")).font(.subheadline).foregroundStyle(theme.sub)
+            Text(tr("%@ of %@ days calm", "\(side.calmDays)", "\(side.days)")).font(.subheadline).foregroundStyle(theme.sub)
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)

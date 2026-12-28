@@ -16,11 +16,11 @@ struct HeartView: View {
                 Buddy(mood: .rested, isLively: true).frame(width: 130, height: 130)
                 switch heart.phase {
                 case .idle, .loading:
-                    Headline(title: tr("One moment"), detail: tr("Looking for your recordings"), theme: theme)
+                    Headline(title: tr("One moment…"), detail: tr("Looking for your recordings"), theme: theme)
                 case .unavailable:
-                    Headline(title: tr("I need an iPhone with an Apple Watch"), detail: tr("Health data is not available on this device."), theme: theme)
+                    Headline(title: tr("I need an iPhone with an Apple Watch"), detail: tr("This device has no health data."), theme: theme)
                 case .failed(let message):
-                    Headline(title: tr("I could not read your health data"), detail: message, theme: theme).padding(.bottom, 20)
+                    Headline(title: tr("I couldn’t read your health data"), detail: message, theme: theme).padding(.bottom, 20)
                     MainButton(title: tr("Try again"), theme: theme) { Task { await heart.load(baseline: stress.baseline) } }
                 case .loaded:
                     Headline(title: tr("Your heart records"),
@@ -31,7 +31,7 @@ struct HeartView: View {
                     section(tr("Blood pressure"))
                     bloodPressure
                 }
-                SmallPrint(text: tr("Beta. I only show the records and do not diagnose any heart condition. If you feel unwell, see a doctor."), theme: theme)
+                SmallPrint(text: tr("Beta. I only show your recordings. I can’t diagnose heart conditions. If you feel unwell, see a doctor."), theme: theme)
                     .padding(.top, 24)
             }
         }
@@ -53,7 +53,7 @@ struct HeartView: View {
     @ViewBuilder
     private var ecgs: some View {
         if heart.ecgs.isEmpty {
-            Text(tr("None yet. Open the ECG app on your watch and rest a finger on the crown for 30 seconds. Needs Series 4 or later, not SE."))
+            Text(tr("None yet. Open the ECG app on your watch and rest a finger on the Digital Crown for 30 seconds. You need Series 4 or later (not SE)."))
                 .font(.body)
                 .foregroundStyle(theme.sub)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -91,11 +91,11 @@ struct HeartView: View {
             FactRow(
                 title: "\(Int(latest.systolic.rounded())) / \(Int(latest.diastolic.rounded()))",
                 value: latest.date.formatted(.dateTime.month().day().locale(L10n.locale)),
-                detail: tr("Latest reading, mmHg. Below: the last 90 days."), theme: theme
+                detail: tr("Latest reading, in mmHg. Below: the last 90 days."), theme: theme
             )
             BloodPressureChart(readings: heart.bloodPressure)
         } else {
-            Text(tr("None yet. A watch cannot measure blood pressure; readings from a cuff that syncs with Apple Health show up here."))
+            Text(tr("None yet. Your watch can’t take blood pressure readings. If your cuff syncs with Apple Health, they’ll show up here."))
                 .font(.body)
                 .foregroundStyle(theme.sub)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -111,16 +111,16 @@ private struct BloodPressureChart: View {
         Chart {
             ForEach(readings) { reading in
                 LineMark(x: .value("Date", reading.date), y: .value("mmHg", reading.systolic),
-                         series: .value("Type", tr("Upper value")))
-                    .foregroundStyle(by: .value("Type", tr("Upper value")))
+                         series: .value("Type", tr("Systolic (upper)")))
+                    .foregroundStyle(by: .value("Type", tr("Systolic (upper)")))
                     .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
                 LineMark(x: .value("Date", reading.date), y: .value("mmHg", reading.diastolic),
-                         series: .value("Type", tr("Lower value")))
-                    .foregroundStyle(by: .value("Type", tr("Lower value")))
+                         series: .value("Type", tr("Diastolic (lower)")))
+                    .foregroundStyle(by: .value("Type", tr("Diastolic (lower)")))
                     .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
             }
         }
-        .chartForegroundStyleScale([tr("Upper value"): Palette.fixed(0x3F74E3), tr("Lower value"): Palette.fixed(0x807CE6)])
+        .chartForegroundStyleScale([tr("Systolic (upper)"): Palette.fixed(0x3F74E3), tr("Diastolic (lower)"): Palette.fixed(0x807CE6)])
         .chartYScale(domain: 40...180)
         .chartXAxis {
             // "12/20": short enough that the last one is never cut off.

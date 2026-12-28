@@ -9,10 +9,10 @@ struct StressScale: View {
     /// The position in words.
     static func comparison(_ value: Int) -> String {
         switch value - usualScore {
-        case ..<(-10): tr("Calmer than your usual")
-        case ...10: tr("About your usual")
-        case ...25: tr("Tenser than your usual")
-        default: tr("Much tenser than your usual")
+        case ..<(-10): tr("Calmer than usual")
+        case ...10: tr("About the same as usual")
+        case ...25: tr("More stressed than usual")
+        default: tr("Much more stressed than usual")
         }
     }
 
@@ -49,15 +49,15 @@ struct StressScale: View {
             }
             .frame(height: 26)
             GeometryReader { proxy in
-                Text(tr("Your usual"))
+                Text(tr("Usual"))
                     .fontWeight(.bold)
                     .foregroundStyle(theme.ink)
                     .fixedSize()
                     .position(x: proxy.size.width * CGFloat(Self.usualScore) / 100, y: proxy.size.height / 2)
                 HStack {
-                    Text(tr("Relaxed"))
+                    Text(tr("Calm"))
                     Spacer()
-                    Text(tr("Tense"))
+                    Text(tr("Stressed"))
                 }
                 .foregroundStyle(theme.sub)
                 .frame(height: proxy.size.height)
@@ -68,7 +68,7 @@ struct StressScale: View {
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(tr("Stress"))
-        .accessibilityValue(value.map { tr("%@ of 100", "\($0)") } ?? tr("Not measured"))
+        .accessibilityValue(value.map { tr("%@ out of 100", "\($0)") } ?? tr("No reading"))
     }
 
     private func band(_ level: StressLevel) -> some View {

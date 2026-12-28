@@ -31,11 +31,11 @@ final class PhoneNotifier {
 
         var title: String {
             switch self {
-            case .readings: tr("Each new reading")
+            case .readings: tr("Every new reading")
             case .hourly: tr("Hourly summary")
-            case .sleep: tr("Sleep summary after waking")
-            case .changes: tr("Stress getting high or easing")
-            case .dailyReview: tr("Daily review before bed")
+            case .sleep: tr("Sleep summary when you wake up")
+            case .changes: tr("When stress goes up or down")
+            case .dailyReview: tr("Daily recap before bed")
             }
         }
     }
@@ -295,13 +295,13 @@ enum NotificationText {
         let body: String
         switch score.level {
         case .low where score.hrvChangeFromBaseline >= 0.1:
-            body = tr("Your HRV is above your usual level and stress looks low. Hope you feel as relaxed as it suggests, enjoy the moment!")
+            body = tr("Your HRV is higher than usual, a sign your body is calm. Enjoy it!")
         case .low:
-            body = tr("Your HRV is in your usual range and stress looks steady. Just keep going at your own pace.")
+            body = tr("Your HRV is about where it usually is. Nothing you need to do.")
         case .moderate:
-            body = tr("Your HRV is a little below your usual level. If you can, take a short break or a few slow breaths.")
+            body = tr("Your HRV is a little lower than usual. A short break or a few slow breaths could help.")
         case .high:
-            body = tr("Your HRV is well below your usual level, so your body may be under some load. A minute of slow breathing may help you settle.")
+            body = tr("Your HRV is much lower than usual, so your body may be under stress. Try a minute of slow breathing.")
         }
         return make(title: title, body: body, thread: "reading", level: .passive)
     }
@@ -313,11 +313,11 @@ enum NotificationText {
         let body: String
         switch level {
         case .low:
-            body = tr("Your stress over the past 60 minutes was low. You're handling things well; remember to balance effort with rest.")
+            body = tr("A calm hour. Whatever you’re doing, it’s working.")
         case .moderate:
-            body = tr("Your stress over the past 60 minutes was moderate, which is normal for a busy stretch. A short pause now and then helps.")
+            body = tr("A bit of stress this past hour, which is normal when you’re busy. A short pause can help.")
         case .high:
-            body = tr("Your stress over the past 60 minutes was high. If you can, step away for a few minutes and breathe slowly.")
+            body = tr("A stressful hour. If you can, step away for a few minutes and breathe slowly.")
         }
         return make(title: title, body: body, thread: "hourly", level: .passive)
     }
@@ -331,8 +331,8 @@ enum NotificationText {
 
     static func eased(from: StressLevel, to: StressLevel, score: StressScore) -> UNMutableNotificationContent {
         return make(
-            title: tr("Stress has eased · %@", time(score.date)),
-            body: tr("Your HRV has clearly picked up: from \"%@\" to \"%@\". A reassuring change, enjoy it!", from.headline, to.headline),
+            title: tr("You’re calming down · %@", time(score.date)),
+            body: tr("You went from %@ to %@. Nice!", from.phrase, to.phrase),
             thread: "change", level: .active
         )
     }
@@ -344,38 +344,38 @@ enum NotificationText {
         switch sleep.performance {
         case 0.85...:
             title = tr("🌙 You slept well")
-            tip = tr("Make the most of the day.")
+            tip = tr("Enjoy your day!")
         case 0.7..<0.85:
-            title = tr("🌙 Your sleep was fairly steady")
-            tip = tr("Keep a regular schedule and get some activity during the day.")
+            title = tr("🌙 You slept OK")
+            tip = tr("Get moving a little today, and keep your usual bedtime.")
         default:
-            title = tr("🌙 Your sleep was on the short side")
-            tip = tr("Take it a little easier today and try to get to bed on time.")
+            title = tr("🌙 You didn’t sleep much")
+            tip = tr("Take it easy today, and try to get to bed on time.")
         }
-        let body = tr("You slept %@, %@%% of what you usually need. %@", duration(sleep.asleep), percent, tip)
+        let body = tr("You slept %@, about %@%% of what you need. %@", duration(sleep.asleep), percent, tip)
         return make(title: title, body: body, thread: "sleep", level: .active)
     }
 
     static func review(averageStress: Int?, sleep: SleepNote?, steps: Double?, exerciseMinutes: Double?) -> UNMutableNotificationContent {
-        var title = tr("Today's review")
+        var title = tr("Your day")
         var lines: [String] = []
         if let averageStress {
             let level = StressLevel(score: averageStress)
             let label: String
             switch averageStress {
-            case ..<30: label = tr("a relaxed day")
-            case ..<45: label = tr("a steady day")
-            case ..<60: label = tr("a busy day")
-            default: label = tr("a demanding day")
+            case ..<30: label = tr("a calm one")
+            case ..<45: label = tr("a steady one")
+            case ..<60: label = tr("a busy one")
+            default: label = tr("a stressful one")
             }
-            title = tr("Today's review: %@", label)
+            title = tr("Your day: %@", label)
             let emoji: String
             switch level {
             case .low: emoji = "😌"
             case .moderate: emoji = "🙂"
             case .high: emoji = "😮‍💨"
             }
-            lines.append(emoji + " " + tr("Overall · %@", level.headline))
+            lines.append(emoji + " " + tr("Overall: %@", level.phrase))
         }
         if let sleep {
             lines.append("😴 " + tr("Slept %@", duration(sleep.asleep)))
@@ -387,7 +387,7 @@ enum NotificationText {
             lines.append("🏃 " + tr("Exercised for %@ min", "\(Int(exerciseMinutes.rounded()))"))
         }
         if lines.isEmpty {
-            lines.append(tr("Not much data today. Wear your Apple Watch to see more tomorrow."))
+            lines.append(tr("I didn’t get much data today. Wear your watch tomorrow and I’ll have more to tell you."))
         }
         return make(title: title, body: lines.joined(separator: "\n"), thread: "review", level: .active)
     }

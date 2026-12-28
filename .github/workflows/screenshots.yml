@@ -140,6 +140,19 @@ jobs:
           shoot en-08-settings   -tab settings
           shoot en-08-widget     -tab settings -screen widget
           shoot en-09-welcome    -welcome 1
+          shoot en-09-welcome-3  -welcome 3
+          shoot en-01-today-calm -tab today -state calm
+          shoot en-01-today-moderate -tab today -state moderate
+          shoot en-01-today-stale -tab today -state stale
+          shoot en-01-today-nodata -tab today -state nodata
+          shoot en-02-feel       -tab today -screen feel
+          shoot en-05-month      -tab trends -screen month
+          shoot en-05-day-point  -tab today -screen day -scroll point
+          shoot en-06-recovery   -tab body -screen recovery
+          shoot en-06-hrv        -tab body -screen hrv
+          shoot en-06-journal    -tab body -screen journal
+          shoot en-talk-start    -tab today -screen talk
+          shoot en-talk-danger   -tab today -screen talk -say fainted
           # Largest standard text size
           xcrun simctl ui "$PHONE" content_size extra-extra-extra-large
           shoot zh-large-today   -tab today $zh

@@ -66,7 +66,7 @@ struct BreathingView: View {
             Spacer(minLength: 0)
             MainButton(title: action, theme: theme, action: toggle)
             // Keeps its room while hidden, so nothing jumps at the start.
-            TextLink(title: tr("Longer: 3 minutes"), theme: theme) { start(minutes: 3) }
+            TextLink(title: tr("Try 3 minutes"), theme: theme) { start(minutes: 3) }
                 .opacity(isRunning ? 0 : 1)
                 .disabled(isRunning)
                 .padding(.top, 6)
@@ -123,7 +123,7 @@ struct BreathingView: View {
         case .running:
             guard let elapsed else { return tr("Breathe with me") }
             return pace.phase(at: elapsed) == .inhale ? tr("Breathe in") : tr("Breathe out")
-        case .done: return tr("Well done")
+        case .done: return tr("Nice work")
         }
     }
 
@@ -134,7 +134,7 @@ struct BreathingView: View {
             #if os(watchOS)
             Text(tr("Tap me to start"))
             #else
-            Text(tr("In when I grow, out when I shrink"))
+            Text(tr("Breathe in as I grow, out as I shrink"))
             #endif
         case .running:
             ticking { elapsed in
@@ -145,8 +145,8 @@ struct BreathingView: View {
             }
         case .done(let seconds):
             Text(seconds < 60
-                 ? tr("You breathed slowly for %@ seconds", "\(Int(seconds.rounded()))")
-                 : tr("You breathed slowly for %@ min", "\(Int((seconds / 60).rounded()))"))
+                 ? tr("You took %@ seconds to breathe", "\(Int(seconds.rounded()))")
+                 : tr("You took %@ min to breathe", "\(Int((seconds / 60).rounded()))"))
         }
     }
 
@@ -154,7 +154,7 @@ struct BreathingView: View {
         switch stage {
         case .ready: tr("Start")
         case .running: tr("End")
-        case .done: tr("Once more")
+        case .done: tr("Go again")
         }
     }
 

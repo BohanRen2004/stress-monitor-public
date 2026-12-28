@@ -62,6 +62,15 @@ enum L10n {
 
     static var locale: Locale { AppLanguage.current.locale }
 
+    /// Whether the app is showing Chinese, whatever region the phone is set to.
+    static var isChinese: Bool {
+        switch AppLanguage.current {
+        case .simplifiedChinese: true
+        case .english: false
+        case .system: Bundle.main.preferredLocalizations.first?.hasPrefix("zh") ?? false
+        }
+    }
+
     /// The strings bundle for the chosen language, or nil for English, where
     /// the key already is the text.
     static var bundle: Bundle? {

@@ -23,7 +23,7 @@ struct NotificationSettings: View {
             )) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(tr("Notifications")).font(.body.weight(.bold)).foregroundStyle(theme.ink)
-                    Text(tr("I tell you when you get tense, and stay quiet while you sleep."))
+                    Text(tr("I’ll tell you when you get stressed, and stay quiet while you sleep."))
                         .font(.subheadline)
                         .foregroundStyle(theme.sub)
                 }
@@ -32,7 +32,7 @@ struct NotificationSettings: View {
             .padding(.vertical, 15)
 
             if notifier.isBlocked {
-                Text(tr("Notifications are turned off for Phewy. Allow them in the iOS Settings app."))
+                Text(tr("Notifications are off for Phewy. Turn them on in the Settings app."))
                     .font(.subheadline)
                     .foregroundStyle(theme.sub)
                 TextLink(title: tr("Open Settings"), theme: theme) {
@@ -41,7 +41,7 @@ struct NotificationSettings: View {
                 .padding(.bottom, 8)
             } else if notifier.isEnabled {
                 ForEach(PhoneNotifier.Kind.allCases) { KindToggle(kind: $0, theme: theme) }
-                Text(tr("They can come a few minutes late. While you stay tense I remind you about every 30 minutes, at most 3 times in a row."))
+                Text(tr("Alerts can be a few minutes late. If you stay stressed, I’ll remind you about every 30 minutes, up to 3 times in a row."))
                     .font(.subheadline)
                     .foregroundStyle(theme.sub)
                     .padding(.top, 6)

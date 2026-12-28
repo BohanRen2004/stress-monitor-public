@@ -108,20 +108,20 @@ private struct NowPage: View {
     private var content: some View {
         switch model.phase {
         case .idle, .loading:
-            page(.unsure, title: tr("One moment"), detail: "")
+            page(.unsure, title: tr("One moment…"), detail: "")
         case .ready:
             if let score = model.analysis?.current { ready(score) }
         case .noReadingToday:
-            page(allAsleep ? .sleepy : .unsure, title: tr("I have not seen you today"),
-                 detail: allAsleep ? tr("Only asleep so far. Sit still for a few minutes.") : tr("Sit still for a few minutes"))
+            page(allAsleep ? .sleepy : .unsure, title: tr("I haven’t seen you today"),
+                 detail: allAsleep ? tr("I’ve only seen you asleep so far. Sit still for a few minutes.") : tr("Sit still for a few minutes"))
         case .noData:
-            page(.unsure, title: tr("I cannot see you yet"), detail: tr("Turn on access in Health on your iPhone"))
+            page(.unsure, title: tr("I can’t see your data yet"), detail: tr("Allow access in the Health app on your iPhone"))
         case .collecting(let days, let needed):
-            page(.unsure, title: tr("I am getting to know you"), detail: tr("Day %@ of %@", "\(days)", "\(needed)"))
+            page(.unsure, title: tr("I’m getting to know you"), detail: tr("Day %@ of %@", "\(days)", "\(needed)"))
         case .unavailable:
-            page(.unsure, title: tr("I cannot see you yet"), detail: tr("Health data is not available on this device."))
+            page(.unsure, title: tr("I can’t see your data yet"), detail: tr("This device has no health data."))
         case .failed(let message):
-            page(.unsure, title: tr("I could not read your health data"), detail: message)
+            page(.unsure, title: tr("I couldn’t read your health data"), detail: message)
         }
     }
 
@@ -136,7 +136,7 @@ private struct NowPage: View {
                 page(BuddyMood(score.level), title: score.level.headline,
                      detail: needsBreak ? tr("Tap me to breathe for 1 minute") : tr("Measured %@", timeAgo(score.date, now: now)))
             } else {
-                page(.unsure, title: tr("I am not sure how you are now"), detail: tr("Last measured %@", timeAgo(score.date, now: now)))
+                page(.unsure, title: tr("I’m not sure how you are now"), detail: tr("Last reading: %@", timeAgo(score.date, now: now)))
             }
         }
         .buttonStyle(.plain)

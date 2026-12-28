@@ -83,7 +83,7 @@ final class StressViewModel {
 
     private func performLoad() async {
         guard health.isAvailable else {
-            phase = .unavailable(tr("Health data is not available on this device. Use an iPhone paired with an Apple Watch."))
+            phase = .unavailable(tr("This device has no health data. Use an iPhone paired with an Apple Watch."))
             return
         }
         if phase == .idle { phase = .loading }

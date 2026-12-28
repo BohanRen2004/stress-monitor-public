@@ -63,7 +63,7 @@ struct HRVView: View {
                 }
                 Finding(
                     title: tr("What is HRV?"),
-                    detail: tr("The gaps between heartbeats are never quite the same. The more they differ, the more relaxed your body is. Only compare it with your own, never with other people's."),
+                    detail: tr("The time between heartbeats is never exactly the same. More variation usually means a calmer body. Everyone’s HRV is different, so only compare yours with your own."),
                     theme: theme
                 )
             }
@@ -90,9 +90,9 @@ struct HRVView: View {
     }
 
     private func caption(_ status: HRVStatus) -> String {
-        let band = tr("The pale band is what is usual for you. Each point is a day's average.")
+        let band = tr("The shaded band is your usual range. Each dot is one day’s average.")
         guard status.milliseconds != nil else { return band }
-        return tr("The pale band is what is usual for you. The points are daily averages, the last one is your latest reading.")
+        return tr("The shaded band is your usual range. Each dot is a daily average, and the last one is your latest reading.")
     }
 }
 
