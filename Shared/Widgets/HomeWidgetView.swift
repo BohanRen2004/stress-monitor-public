@@ -37,7 +37,7 @@ struct HomeWidgetView: View {
     private var small: some View {
         VStack(spacing: 2) {
             buddy
-            title(size: 21)
+            title(fresh?.level.word, size: 21)
             measured
         }
         .multilineTextAlignment(.center)
@@ -48,7 +48,7 @@ struct HomeWidgetView: View {
         HStack(spacing: 16) {
             buddy.frame(width: 112)
             VStack(alignment: .leading, spacing: 2) {
-                title(size: 22)
+                title(fresh?.level.headline, size: 22)
                 if let fresh {
                     Text(StressScale.comparison(fresh.value))
                         .font(.subheadline.weight(.semibold))
@@ -71,8 +71,8 @@ struct HomeWidgetView: View {
         Buddy(mood: fresh.map { BuddyMood($0.level) } ?? .unsure, isFlat: isTinted)
     }
 
-    private func title(size: CGFloat) -> some View {
-        Text(fresh?.level.headline ?? tr("No reading"))
+    private func title(_ state: String?, size: CGFloat) -> some View {
+        Text(state ?? tr("No reading"))
             .font(.system(size: size, weight: .heavy))
             .foregroundStyle(theme.ink)
             .lineLimit(1)

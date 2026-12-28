@@ -536,7 +536,7 @@ struct MonthsView: View {
 
     private var detail: String? {
         guard let comparison else { return nil }
-        return tr("Calm days by day %@: %@, vs. %@ last month", "\(comparison.throughDay)", "\(comparison.calmDays)",
+        return tr("By day %@: %@ calm days, vs. %@ last month", "\(comparison.throughDay)", "\(comparison.calmDays)",
                   "\(comparison.previousCalmDays)")
     }
 }

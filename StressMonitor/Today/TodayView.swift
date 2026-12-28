@@ -64,7 +64,8 @@ struct TodayView: View {
         let side = min(230, max(130, size.height * 0.27))
         return VStack(spacing: 0) {
             Headline(title: isFresh ? score.level.headline : tr("I’m not sure how you are now"),
-                     size: isFresh ? 48 : 36, theme: theme)
+                     // "You’re a bit stressed" has to stay on one line.
+                     size: isFresh ? (L10n.isChinese ? 48 : 37) : 36, theme: theme)
             if isFresh {
                 Text(tr("%@. %@", StressScale.comparison(score.value), advice(score.level)))
                     .font(.body.weight(.semibold))

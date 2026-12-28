@@ -636,7 +636,7 @@
 "More stressful than last month" = "比上个月紧张";
 "The higher I stand, the more stressed you were." = "站得越高，那些天越紧张。";
 "The longer you’re outside, the higher the sun climbs." = "晒得越久，太阳升得越高。";
-"Calm days by day %@: %@, vs. %@ last month" = "到 %1$@ 号有 %2$@ 天轻松，上个月同期 %3$@ 天";
+"By day %@: %@ calm days, vs. %@ last month" = "到 %1$@ 号有 %2$@ 天轻松，上个月同期 %3$@ 天";
 "Walked less" = "走得少";
 "Walked more than usual" = "走路比平时多";
 "Walking" = "走路";
@@ -684,8 +684,8 @@
 "Feeling off?" = "哪里不舒服？";
 "Calmer than usual" = "比你平时更轻松";
 "About the same as usual" = "和你平时差不多";
-"More stressed than usual" = "比你平时紧张一些";
-"Much more stressed than usual" = "比你平时紧张很多";
+"Higher than usual" = "比你平时紧张一些";
+"Much higher than usual" = "比你平时紧张很多";
 "Keep it up." = "继续保持";
 "Take a short walk." = "起来走走吧";
 "Take a break." = "先歇一会儿";

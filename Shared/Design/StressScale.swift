@@ -11,8 +11,8 @@ struct StressScale: View {
         switch value - usualScore {
         case ..<(-10): tr("Calmer than usual")
         case ...10: tr("About the same as usual")
-        case ...25: tr("More stressed than usual")
-        default: tr("Much more stressed than usual")
+        case ...25: tr("Higher than usual")
+        default: tr("Much higher than usual")
         }
     }
 

@@ -399,6 +399,8 @@ struct SmallBuddy: View {
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
+        // Keeps "A bit stressed" off its neighbours.
+        .padding(.horizontal, 3)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
