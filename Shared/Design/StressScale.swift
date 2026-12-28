@@ -20,9 +20,11 @@ struct StressScale: View {
     /// point at.
     let value: Int?
     let theme: Theme
+    /// Only names your usual. In a widget the ends would run into it.
+    var isCompact = false
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: isCompact ? 2 : 8) {
             GeometryReader { proxy in
                 let width = proxy.size.width
                 let room = width - 8
@@ -54,16 +56,18 @@ struct StressScale: View {
                     .foregroundStyle(theme.ink)
                     .fixedSize()
                     .position(x: proxy.size.width * CGFloat(Self.usualScore) / 100, y: proxy.size.height / 2)
-                HStack {
-                    Text(tr("Relaxed"))
-                    Spacer()
-                    Text(tr("Tense"))
+                if !isCompact {
+                    HStack {
+                        Text(tr("Relaxed"))
+                        Spacer()
+                        Text(tr("Tense"))
+                    }
+                    .foregroundStyle(theme.sub)
+                    .frame(height: proxy.size.height)
                 }
-                .foregroundStyle(theme.sub)
-                .frame(height: proxy.size.height)
             }
-            .font(.subheadline)
-            .frame(height: 22)
+            .font(isCompact ? .caption : .subheadline)
+            .frame(height: isCompact ? 16 : 22)
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityElement(children: .ignore)

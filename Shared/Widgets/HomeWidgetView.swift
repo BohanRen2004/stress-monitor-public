@@ -57,7 +57,7 @@ struct HomeWidgetView: View {
                         .minimumScaleFactor(0.7)
                     // Its bands are told apart by colour only.
                     if !isTinted {
-                        StressScale(value: fresh.value, theme: theme)
+                        StressScale(value: fresh.value, theme: theme, isCompact: true).padding(.top, 4)
                     }
                 }
                 measured
