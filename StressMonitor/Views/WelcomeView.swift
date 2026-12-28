@@ -48,7 +48,7 @@ struct WelcomeView: View {
                 }.tag(1)
                 WelcomePage(
                     title: tr("Your data stays with you"),
-                    message: tr("Next, your iPhone asks what I may read. Please turn everything on: what is off, I cannot see. No account, nothing is uploaded."),
+                    message: tr("Next, your iPhone asks what I may read. Please turn everything on: what is off, I cannot see. If it asks how far back, pick everything. No account, nothing is uploaded."),
                     theme: .rested
                 ) {
                     Buddy(mood: .rested, isLively: true).frame(width: 230, height: 230)

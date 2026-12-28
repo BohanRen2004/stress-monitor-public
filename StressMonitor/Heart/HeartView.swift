@@ -122,6 +122,13 @@ private struct BloodPressureChart: View {
         }
         .chartForegroundStyleScale([tr("Upper value"): Palette.fixed(0x3F74E3), tr("Lower value"): Palette.fixed(0x807CE6)])
         .chartYScale(domain: 40...180)
+        .chartXAxis {
+            // "12/20": short enough that the last one is never cut off.
+            AxisMarks { _ in
+                AxisGridLine()
+                AxisValueLabel(format: .dateTime.month(.defaultDigits).day().locale(L10n.locale))
+            }
+        }
         .frame(height: 180)
     }
 }

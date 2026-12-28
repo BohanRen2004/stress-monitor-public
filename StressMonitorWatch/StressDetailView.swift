@@ -15,7 +15,7 @@ struct StressDetailView: View {
                     VStack(spacing: 10) {
                         if let analysis = model.analysis, let score = analysis.current, let baseline = analysis.baseline {
                             reading(score, baseline: baseline, now: now)
-                            TrendChart(scores: analysis.todayScores, sleep: analysis.todaySleep).id("trend")
+                            TrendChart(scores: analysis.todayScores, sleep: analysis.todaySleep, day: analysis.chartDay()).id("trend")
                             HRVTrend(now: now)
                             Text(model.usesPhoneBaseline
                                  ? tr("Compared with your last 30 days.")
@@ -81,13 +81,7 @@ private struct TrendChart: View {
 
     /// The whole day, as on iPhone, so a few readings sit at their real time
     /// of day instead of being stretched across the chart.
-    private var day: ClosedRange<Date> {
-        let calendar = Calendar.current
-        let start = calendar.startOfDay(for: scores.first?.date ?? .now)
-        // Not a fixed 24 h: DST days are 23 or 25 hours long.
-        let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(24 * 3600)
-        return start...end
-    }
+    let day: ClosedRange<Date>
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -159,6 +153,7 @@ private struct HRVTrend: View {
     }
 
     private var day: ClosedRange<Date> {
+        if let analysis = model.analysis { return analysis.chartDay() }
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: now)
         let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(24 * 3600)

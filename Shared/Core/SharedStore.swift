@@ -1,5 +1,6 @@
 import Foundation
 import StressCore
+import WidgetKit
 
 enum AppGroup {
     /// Set once in project.yml (APP_GROUP_ID) and read from Info.plist, so it
@@ -14,7 +15,9 @@ enum SyncKey {
     static let watchSendsHighStress = "watchSendsHighStress"
 }
 
-/// App Group storage shared by the Watch app and its complication.
+/// App Group storage shared by an app and its widgets: on the Watch by the
+/// Watch app and its complication, on the iPhone by the app, Siri and the
+/// iPhone widgets. The two devices do not see each other's.
 enum SharedStore {
     private static let snapshotKey = "latestSnapshot"
     private static let baselineKey = "baselineTransfer"
@@ -26,6 +29,16 @@ enum SharedStore {
     static var snapshot: StressSnapshot? {
         get { read(StressSnapshot.self, key: snapshotKey) }
         set { write(newValue, key: snapshotKey) }
+    }
+
+    /// Saves the newest reading for the widgets. Reloading them spends a daily
+    /// budget, so it only happens when what they show has changed.
+    static func publish(_ analysis: StressAnalysis) {
+        guard let score = analysis.current, let baseline = analysis.baseline else { return }
+        let new = StressSnapshot(score: score, baseline: baseline)
+        guard new != snapshot else { return }
+        snapshot = new
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     /// The latest 30-day baseline received from the iPhone.

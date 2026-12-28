@@ -3,6 +3,7 @@ import HealthKit
 import Observation
 import StressCore
 import UserNotifications
+import WidgetKit
 
 /// Local notifications on iPhone, like StressWatch's: a note for each new
 /// reading, an hourly summary, a summary after waking up, big changes in
@@ -76,10 +77,8 @@ final class PhoneNotifier {
             isEnabled = false
             isBlocked = false
             defaults.set(false, forKey: Self.enabledKey)
-            // Diagnostics measures the same deliveries while it is recording.
-            if !defaults.bool(forKey: DiagnosticsRecorder.recordingKey) {
-                health.stopHRVBackgroundDelivery()
-            }
+            // The widgets still want new readings, only less often.
+            health.requestHRVBackgroundDelivery(.hourly)
             return
         }
         let granted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
@@ -91,19 +90,20 @@ final class PhoneNotifier {
         // reading or hour, no sleep that already ended, no review already due.
         // Switching off and on again starts afresh the same way.
         saveLedger(NotificationLedger.startingAt(.now))
-        startIfEnabled()
+        startObserving()
     }
 
-    /// Called at launch, including when HealthKit launches the app in the
-    /// background: HealthKit only delivers to an observer query that exists.
-    func startIfEnabled() {
-        guard isEnabled, health.isAvailable, !DemoLaunch.isEnabled else { return }
+    /// Listens for new readings, for notifications and the widgets. Called at
+    /// launch, including when HealthKit launches the app in the background:
+    /// HealthKit only delivers to an observer query that exists.
+    func startObserving() {
+        guard health.isAvailable, !DemoLaunch.isEnabled else { return }
         health.observeHRV {
             await PhoneNotifier.shared.evaluateInBackground()
         }
-        // Hourly would make alerts 30 minutes apart impossible. Asked for on
-        // every start, because switching notifications off stops it.
-        health.requestHRVBackgroundDelivery(.immediate)
+        // Hourly is enough for the widgets, but would make alerts 30 minutes
+        // apart impossible.
+        health.requestHRVBackgroundDelivery(isEnabled ? .immediate : .hourly)
     }
 
     private func evaluateInBackground() async {
@@ -111,6 +111,34 @@ final class PhoneNotifier {
         guard now.timeIntervalSince(lastBackgroundRun) >= Self.backgroundInterval else { return }
         lastBackgroundRun = now
         await evaluate()
+        await updateWidgets(now: now)
+    }
+
+    /// Gives the widgets the newest reading while the app is closed. Does
+    /// nothing for someone who has not put one on a screen.
+    private func updateWidgets(now: Date) async {
+        let hasWidgets = await withCheckedContinuation { continuation in
+            WidgetCenter.shared.getCurrentConfigurations { result in
+                continuation.resume(returning: (try? result.get())?.isEmpty == false)
+            }
+        }
+        guard hasWidgets, !(await health.needsAuthorizationRequest()) else { return }
+        do {
+            guard let baseline = try await currentBaseline(now: now) else { return }
+            let calendar = Calendar.current
+            // Reaches back past the sleep before today's waking.
+            let start = now.addingTimeInterval(-36 * 3600)
+            async let hrv = health.hrvSamples(from: start, to: now)
+            async let restingHR = health.restingHRSamples(from: calendar.startOfDay(for: start), to: now)
+            async let workouts = health.workouts(from: start, to: now)
+            async let sleep = health.sleepSegments(from: start, to: now)
+            SharedStore.publish(try await StressAnalysis.analyze(
+                hrv: hrv, restingHR: restingHR, workouts: workouts, sleep: sleep, now: now,
+                preferredBaseline: baseline, calendar: calendar
+            ))
+        } catch {
+            // Health is locked with the iPhone; the next delivery tries again.
+        }
     }
 
     /// Checks again whether iOS still allows notifications, e.g. after the
@@ -136,6 +164,11 @@ final class PhoneNotifier {
               transfer.baseline.isUsable
         else { return nil }
         return transfer.baseline
+    }
+
+    private func currentBaseline(now: Date) async throws -> Baseline? {
+        if let saved = loadBaseline(now: now) { return saved }
+        return try await buildBaseline(now: now)
     }
 
     private func buildBaseline(now: Date) async throws -> Baseline? {
@@ -178,14 +211,8 @@ final class PhoneNotifier {
         guard !(await health.needsAuthorizationRequest()) else { return }
 
         do {
-            let baseline: Baseline?
-            if let cached = loadBaseline(now: now) {
-                baseline = cached
-            } else {
-                baseline = try await buildBaseline(now: now)
-            }
             // Still learning what is normal: nothing to compare with yet.
-            guard let baseline else { return }
+            guard let baseline = try await currentBaseline(now: now) else { return }
 
             let calendar = Calendar.current
             let recentStart = now.addingTimeInterval(-36 * 3600)

@@ -113,14 +113,9 @@ final class DiagnosticsRecorder: @unchecked Sendable { // HKHealthStore is threa
     func stopRecording() async {
         UserDefaults.standard.set(false, forKey: Self.recordingKey)
         #if os(iOS)
-        // The iPhone app only asks for background delivery for this mode. On
-        // the Watch the production app uses SDNN delivery too, so leave it.
-        for metric in [DiagnosticsMetric.sdnn, .rmssd] {
-            guard let type = type(for: metric) else { continue }
-            // Notifications need SDNN delivery (PhoneNotifier.enabledKey).
-            if metric == .sdnn, UserDefaults.standard.bool(forKey: "phoneNotifications.enabled") { continue }
-            try? await store.disableBackgroundDelivery(for: type)
-        }
+        // Only this mode asks for RMSSD delivery. Notifications and widgets
+        // need SDNN delivery, so that stays on.
+        if let type = type(for: .rmssd) { try? await store.disableBackgroundDelivery(for: type) }
         #endif
     }
 

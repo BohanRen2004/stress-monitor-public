@@ -182,6 +182,36 @@ final class SleepAwareTests: XCTestCase {
         XCTAssertEqual(analysis.status, .collecting(days: 3, needed: 7))
     }
 
+    // MARK: - Still up after midnight
+
+    func testTodayGoesOnAfterMidnightUntilSleep() {
+        func start(_ sleep: [(Double, Double)], now: Double) -> Date {
+            StressAnalysis.dayStart(now: hours(now), sessions: sleep.map { DateInterval(start: hours($0.0), end: hours($0.1)) },
+                                    calendar: calendar)
+        }
+        // Woke at 7 AM, still up at half past midnight.
+        XCTAssertEqual(start([(-25, -17)], now: 0.5), hours(-17))
+        // 20 hours after waking it is a new day, sleep or not.
+        XCTAssertEqual(start([(-25, -17)], now: 3.5), midnight)
+        // Slept since: a new day.
+        XCTAssertEqual(start([(-19, -10), (5, 14)], now: 15), midnight)
+        XCTAssertEqual(start([(-25, -17), (-1, 6)], now: 7), midnight)
+        // A nap in the evening starts no day.
+        XCTAssertEqual(start([(-25, -17), (-5, -4)], now: 0.5), hours(-17))
+        XCTAssertEqual(start([], now: 0.5), midnight)
+    }
+
+    func testTheEveningIsStillScoredAfterMidnight() {
+        let sleep = [SleepSegment(start: hours(-25), end: hours(-17), stage: .core)]
+        let readings = [-20, -12, -2].map { HRVSample(date: hours($0), sdnnMs: 50) }
+        let analysis = StressAnalysis.analyze(
+            hrv: readings, restingHR: [RestingHRSample(date: hours(-24), bpm: 60)], workouts: [], sleep: sleep, now: hours(0.5),
+            preferredBaseline: baseline(hrv: 50), calendar: calendar)
+        XCTAssertEqual(analysis.todayScores.map(\.date), [hours(-12), hours(-2)])
+        XCTAssertEqual(analysis.todayRestingHR, 60)
+        XCTAssertEqual(analysis.chartDay(calendar: calendar), hours(-17)...hours(7))
+    }
+
     // MARK: - Sleep sessions
 
     func testSleepSessionsBridgeShortWakeUpsAndKeepNapsApart() {

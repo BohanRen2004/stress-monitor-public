@@ -178,10 +178,6 @@ final class HealthKitService: @unchecked Sendable { // HKHealthStore is thread-s
         store.enableBackgroundDelivery(for: hrvType, frequency: frequency) { _, _ in }
     }
 
-    func stopHRVBackgroundDelivery() {
-        store.disableBackgroundDelivery(for: hrvType) { _, _ in }
-    }
-
     private func forget(_ query: HKObserverQuery) {
         let wasCurrent: Bool = lock.withLock {
             guard observer === query else { return false }

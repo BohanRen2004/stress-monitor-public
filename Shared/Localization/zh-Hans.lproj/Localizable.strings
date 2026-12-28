@@ -8,8 +8,7 @@
 "%@ years older" = "比实际大 %@ 岁";
 "%@ years younger" = "比实际小 %@ 岁";
 "%@h %@m" = "%1$@ 小时 %2$@ 分";
-"About" = "关于";
-"All health data is read and processed on your devices. Phewy has no account and no server." = "所有健康数据都在你的设备上读取和计算。松松没有账号，也没有服务器。";
+"Your health data stays on your devices. No account, nothing is uploaded." = "你的健康数据只留在你的手机和手表上。不用注册，也不会上传。";
 "Atrial fibrillation" = "心跳不规则（心房颤动）";
 "Average heart rate" = "平均心率";
 "Awake" = "醒着";
@@ -37,7 +36,7 @@
 "Resting heart rate" = "安静时的心跳";
 "Result (from Apple)" = "结果（来自 Apple）";
 "Same as iPhone" = "跟随系统";
-"Scores are estimates for your own tracking, not medical measurements, and are not meant to diagnose or treat any condition." = "各项分数只是供你自己跟踪的估算，不是医学测量，也不用于诊断或治疗任何疾病。";
+"My scores are estimates, not medical measurements. Ask a doctor before you decide anything about your health." = "我说的都是估算，不是医学测量。做任何医疗决定前，请先问医生。";
 "Settings" = "设置";
 "Sinus rhythm" = "心跳节奏正常（窦性心律）";
 "Sleep" = "睡眠";
@@ -71,7 +70,6 @@
 "Developer diagnostics" = "开发者诊断";
 "Diagnostics" = "诊断";
 "Direct sync latency" = "直接同步延迟";
-"Engineering tool for checking what Apple Watch writes to Health on a real device." = "工程工具，用来在真机上检查 Apple Watch 实际写入“健康”的数据。";
 "Failed" = "失败";
 "Failed: %@" = "失败：%@";
 "First seen %@ via %@ (%@)" = "首次看到 %1$@，途径 %2$@（%3$@）";
@@ -185,7 +183,7 @@
 "Stress getting high or easing" = "压力变高或缓下来";
 "Daily review before bed" = "睡前的每日回顾";
 "Notifications are turned off for Phewy. Allow them in the iOS Settings app." = "松松的通知已被关闭。请在 iOS 的“设置”App 里允许通知。";
-"Your iPhone checks for new Apple Watch readings in the background, so notifications can arrive late. Nothing about readings is sent while you are usually asleep, and at most one reading per hour. While you stay tense, a reminder comes about every 30 minutes, at most 3 in a row." = "iPhone 在后台检查 Apple Watch 的新读数，所以通知可能会晚到。在你平时睡觉的时段不会发读数相关的通知，读数通知每小时最多一条。一直紧张时，大约每 30 分钟提醒一次，连着最多 3 次。";
+"They can come a few minutes late. While you stay tense I remind you about every 30 minutes, at most 3 times in a row." = "提醒可能会晚几分钟。一直紧张的话，大约每 30 分钟提醒一次，最多连着提醒 3 次。";
 "HRV %@ ms · %@ · %@" = "HRV %1$@ms · %2$@ · %3$@";
 "Your HRV is above your usual level and stress looks low. Hope you feel as relaxed as it suggests, enjoy the moment!" = "你的 HRV 表现很不错，压力状态相对轻松。希望你也正好感到轻松，好好享受现在吧！";
 "Your HRV is in your usual range and stress looks steady. Just keep going at your own pace." = "你的 HRV 处于日常水平，压力状态也比较平稳。按照自己的节奏继续就好。";
@@ -241,7 +239,7 @@
 "%@ beats a minute" = "每分钟 %@ 下";
 "%@ beats a minute, usually %@" = "每分钟 %1$@ 下，你平时是 %2$@ 下";
 "%@ days were relaxed" = "有 %@ 天很轻松";
-"%@ days were less relaxed" = "有 %@ 天没那么轻松";
+"%@ days were on the tense side" = "有 %@ 天偏紧张";
 "%@ fewer relaxed days than the 30 days before" = "轻松的日子比再之前 30 天少 %@ 天";
 "%@ in the afternoon" = "下午 %@ 点";
 "%@ in the evening" = "晚上 %@ 点";
@@ -315,7 +313,7 @@
 "Heartbeat, breathing and temperature are like your other nights." = "心跳、呼吸和体温都和前几晚差不多。";
 "Heartbeats a minute" = "每分钟心跳";
 "Higher means tenser" = "越高越紧张";
-"Higher means tenser. Purple is when you slept." = "线越高越紧张，紫色是你在睡觉。";
+"Higher means tenser. Purple is when you slept. Tap a point to see it." = "线越高越紧张，紫色是你在睡觉。点一个圆点看看那一刻。";
 "How I can tell" = "我怎么看出来的";
 "How hard your heart worked" = "心脏用了多少力";
 "How much of what you need you got." = "睡够了需要的多少。";
@@ -334,7 +332,7 @@
 "I need both good and bad moments to compare" = "好的时候和差的时候都要记，才能比较";
 "I need your birthday" = "我需要你的生日";
 "I usually get you right" = "我猜得挺准";
-"In the Health app, tap your picture, then Health Details, and fill in your date of birth." = "打开“健康”，点头像，再点“健康详细信息”，填上出生日期。";
+"In the Health app, open your profile, tap Health Details and fill in your date of birth." = "打开“健康”，进入你的个人资料，点“健康详细信息”，填上出生日期。";
 "In when I grow, out when I shrink" = "我变大时吸气，变小时呼气";
 "It fits how recovered you are" = "和你的恢复情况正合适";
 "It measures by itself while you sit still. I need about 7 days to get to know you. After that, your stress shows up on its own." = "你安静坐着时，它会自己测。我先用大约 7 天认识你，之后压力就会自动显示。";
@@ -361,7 +359,7 @@
 "Mostly relaxed, less so around %@" = "大多轻松，%@左右紧一点";
 "My face is your stress" = "我的脸就是你的压力";
 "My number is about the same however you feel. Sleep, coffee and exercise move it too." = "不管你感觉好坏，我给的分数都差不多。睡眠、咖啡和运动也会影响它。";
-"Next, your iPhone asks what I may read. Please turn everything on: what is off, I cannot see. No account, nothing is uploaded." = "接下来 iPhone 会问能不能读健康数据，请全部打开，没打开的我就看不到。不用注册，也不会上传。";
+"Next, your iPhone asks what I may read. Please turn everything on: what is off, I cannot see. If it asks how far back, pick everything. No account, nothing is uploaded." = "接下来 iPhone 会问能不能读健康数据，请全部打开，没打开的我就看不到。如果问你给看多久的，选全部。不用注册，也不会上传。";
 "Night" = "凌晨";
 "No time of day stands out" = "没有哪段时间特别紧张";
 "None yet. A watch cannot measure blood pressure; readings from a cuff that syncs with Apple Health show up here." = "还没有。手表测不了血压，能同步到“健康”的血压计测过后会显示在这里。";
@@ -384,16 +382,15 @@
 "One moment" = "稍等一下";
 "One tap notes it, another takes it back" = "点一下就记好，再点一下取消";
 "Only asleep so far. Sit still for a few minutes." = "只在你睡着时测过，安静坐几分钟吧";
-"Open the Health app and tap your picture at the top right" = "打开“健康” App，点右上角头像";
+"Open Settings and go back to its first page" = "打开“设置”，退回到最外面那一页";
 "Opens today in detail" = "打开今天的详情";
-"Out of %@ measurements while awake" = "来自醒着时的 %@ 次测量";
 "Over the last 30 days" = "过去 30 天";
 "Put your watch on snugly and sit down" = "手表戴紧一点，坐下来";
 "Quite tense lately" = "最近压力不小";
 "Relaxed all day" = "一整天都轻松";
 "See the whole day" = "看看今天一整天";
 "Sit still for a few minutes" = "安静坐几分钟吧";
-"Sleep missed this week" = "这周少睡了";
+"Last 7 nights together" = "最近 7 晚加起来";
 "Slept" = "睡了";
 "Slept a little short" = "睡得有点少";
 "Slept enough" = "睡够了";
@@ -405,11 +402,10 @@
 "A bit tense" = "有点紧张";
 "Still learning your nights" = "还在了解你的睡眠";
 "Stress was low on %@ of %@ days" = "%2$@ 天里有 %1$@ 天压力低";
-"Less relaxed" = "没那么轻松";
 "Tap me to start" = "点我开始";
 "Swipe sideways to see the whole recording. One gap between lines is 1 second." = "左右滑动看完整记录，两条竖线之间是 1 秒。";
 "Take it easy today." = "今天多休息。";
-"Tap Apps, then %@" = "点“App”，选“%@”";
+"Tap Privacy & Security, then Health" = "点“隐私与安全性”，再点“健康”";
 "Tap me to breathe for 1 minute" = "点我，呼吸 1 分钟";
 "Tap the one most like you" = "点一个最像你的";
 "Tap to note it" = "点一下记下来";
@@ -419,14 +415,14 @@
 "Tensest around %@" = "%@左右最紧张";
 "That is enough for today" = "今天动得够多了";
 "The gaps between heartbeats (HRV) averaged %@ ms. This counts most." = "心跳间隔的变化（HRV）平均 %@ 毫秒，这一项占得最多。";
-"The higher I stand, the tenser you are. Below: the time of day." = "站得越高越紧张，下面是几点到几点";
+"The higher I stand, the tenser you are. Tap me to see that time of day." = "站得越高越紧张。点一下我，看看那个时段。";
 "The pale stretch is a good amount for today." = "浅色那一段，就是今天合适的量。";
 "The result comes from Apple's ECG app. I do not analyze your heart rhythm. If you feel unwell, see a doctor." = "结论来自 Apple 的“心电图” App，这里不分析心律。不舒服请看医生。";
 "This is a pattern, not proof that one causes the other." = "这只是规律，不代表一定是它造成的。";
 "This is your last sleep, which ended yesterday. The next one shows up after you wake." = "这是你昨天醒来的那一觉。下一觉醒来后会更新。";
 "Today's stress" = "今天的压力";
 "Try again" = "再试一次";
-"Turn everything on, then come back here" = "点“全部打开”，再回到这里";
+"Tap %@ and turn everything on, then come back here" = "点“%@”，全部打开，再回到这里";
 "Turn on access in Health on your iPhone" = "请在 iPhone 的“健康”里打开权限";
 "Under stress, the gaps between heartbeats become more alike." = "人紧张时，每次心跳的间隔会变得差不多。";
 "Upper value" = "高压";
@@ -695,3 +691,23 @@
 "carry on" = "继续保持";
 "walk a little" = "起来走走吧";
 "take a break" = "先歇一会儿";
+
+/* 0.16.0: settings, widgets */
+"%@ short" = "少睡了 %@";
+"%@: %@" = "%1$@：%2$@";
+"%@–%@h" = "%1$@–%2$@点";
+"Compared with what your body needs" = "和身体需要的睡眠比";
+"Tense earlier, easing a little now" = "刚才紧张，现在缓下来一点了";
+"Nothing further back? Your iPhone may only let me see the last 30 days. In Settings, under Privacy & Security, Health, you can let me see everything." = "没有更早的？可能 iPhone 只让我看最近 30 天。在“设置”的“隐私与安全性”>“健康”里，可以让我看全部。";
+"Open Settings" = "打开设置";
+"I tell you when you get tense, and stay quiet while you sleep." = "你紧张的时候我会告诉你，你睡觉时我不出声。";
+"Put me on your Home Screen" = "把我放到桌面";
+"One look, without opening the app" = "看一眼就知道，不用打开 App";
+"On the Home Screen, touch and hold an empty spot until the apps jiggle" = "按住桌面的空白处，等图标抖起来";
+"Tap Edit at the top left, then Add Widget" = "点左上角的“编辑”，再点“添加小组件”";
+"Search for %@, pick a size and add it" = "搜“%@”，挑一个大小，点“添加小组件”";
+"I also fit on the Lock Screen: touch and hold it, tap Customize, then add a widget." = "锁屏也能放：按住锁屏，点“自定”，再添加小组件。";
+"See the introduction again" = "再看一遍介绍";
+"How I work out your stress" = "我是怎么算出来的";
+"Help and feedback" = "帮助和提意见";
+"Privacy policy" = "隐私政策";

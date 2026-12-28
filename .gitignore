@@ -8,5 +8,6 @@ DerivedData/
 .swiftpm/
 StressMonitorWatch/Info.plist
 StressMonitorWatchWidgets/Info.plist
+StressMonitorWidgets/Info.plist
 __pycache__/
 *.pyc

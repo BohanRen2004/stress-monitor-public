@@ -223,7 +223,10 @@ final class StressPatternsTests: XCTestCase {
         XCTAssertEqual(DayStressSummary.make(scores: scores([30, 55, 45]))?.headline, .mixed)
         XCTAssertEqual(DayStressSummary.make(scores: scores([30, 75, 35]))?.headline, .tense, "one in three High")
         XCTAssertEqual(DayStressSummary.make(scores: scores([20, 22, 25, 50, 60, 65]))?.headline, .rising)
+        XCTAssertEqual(DayStressSummary.make(scores: scores([20, 27, 40, 55, 80, 73]))?.headline, .peaked, "the line ends going down")
+        XCTAssertEqual(DayStressSummary.make(scores: scores([20, 27, 40, 55, 80, 77]))?.headline, .rising, "3 points are noise")
         XCTAssertEqual(DayStressSummary.make(scores: scores([65, 60, 50, 25, 22, 20]))?.headline, .easing)
+        XCTAssertEqual(DayStressSummary.make(scores: scores([65, 60, 50, 25, 20, 30]))?.headline, .mixed, "the line ends going up")
         XCTAssertEqual(DayStressSummary.make(scores: scores([30, 32, 30, 34, 38, 40]))?.headline, .calm, "a small rise is no trend")
 
         let summary = try XCTUnwrap(DayStressSummary.make(scores: scores([30, 45, 75])))

@@ -149,5 +149,9 @@ final class ReadingFreshnessTests: XCTestCase {
         XCTAssertEqual(ReadingFreshness(readingDate: now.addingTimeInterval(-5 * 3600), now: now, calendar: calendar), .stale)
         XCTAssertEqual(ReadingFreshness(readingDate: now.addingTimeInterval(-20 * 3600), now: now, calendar: calendar), .none)
         XCTAssertEqual(ReadingFreshness(readingDate: nil, now: now, calendar: calendar), .none)
+        // Half past midnight: a reading from 11 PM is still about now.
+        let late = calendar.startOfDay(for: now).addingTimeInterval(1800)
+        XCTAssertEqual(ReadingFreshness(readingDate: late.addingTimeInterval(-5400), now: late, calendar: calendar), .fresh)
+        XCTAssertEqual(ReadingFreshness(readingDate: late.addingTimeInterval(-5 * 3600), now: late, calendar: calendar), .none)
     }
 }

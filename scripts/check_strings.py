@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCES = ["StressMonitor", "StressMonitorWatch", "StressMonitorWatchWidgets", "Shared"]
+SOURCES = ["StressMonitor", "StressMonitorWatch", "StressMonitorWatchWidgets", "StressMonitorWidgets", "Shared"]
 # Strings defined in StressCore and translated by the app with tr(value).
 CORE_KEYS = {
     "Low", "Moderate", "High",

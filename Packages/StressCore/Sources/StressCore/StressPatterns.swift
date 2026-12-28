@@ -372,6 +372,8 @@ public struct DayStressSummary: Sendable, Equatable {
         case tense
         /// The latest readings clearly higher than the first ones.
         case rising
+        /// Higher than at the start, but the newest readings come down again.
+        case peaked
         /// The latest readings clearly lower than the first ones.
         case easing
     }
@@ -382,6 +384,9 @@ public struct DayStressSummary: Sendable, Equatable {
 
     /// Points between the first and the last readings that count as a change.
     public static let trendPoints = 15.0
+    /// Points the newest readings may be off the highest or lowest ones
+    /// before the trend no longer goes on to the end.
+    public static let turnPoints = 5.0
     /// Readings needed before a trend is called.
     public static let trendReadings = 6
 
@@ -408,10 +413,15 @@ public struct DayStressSummary: Sendable, Equatable {
             let part = scores.count / 3
             let first = values.prefix(part).reduce(0, +) / Double(part)
             let last = values.suffix(part).reduce(0, +) / Double(part)
+            // The end of the line decides, as someone looking at it would.
+            // With many readings a few count together, so one alone does not.
+            let few = max(1, part / 3)
+            let steps = (0...(values.count - few)).map { values[$0..<($0 + few)].reduce(0, +) / Double(few) }
+            let end = steps[steps.count - 1]
             if last - first >= trendPoints {
-                headline = .rising
+                headline = (steps.max() ?? end) - end >= turnPoints ? .peaked : .rising
             } else if first - last >= trendPoints {
-                headline = .easing
+                headline = end - (steps.min() ?? end) >= turnPoints ? .mixed : .easing
             }
         }
         return DayStressSummary(headline: headline, levels: levels, averageScore: average)

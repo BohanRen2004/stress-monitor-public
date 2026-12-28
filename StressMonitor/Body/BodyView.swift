@@ -218,6 +218,8 @@ private struct HistoryChart: View {
     }
 
     @State private var metric: Metric = .recovery
+    /// Where the finger is; nil once it lifts.
+    @State private var touched: Date?
     @State private var selected: Date?
 
     private func value(_ day: DaySummary) -> Double? {
@@ -263,7 +265,10 @@ private struct HistoryChart: View {
                     }
                 }
             }
-            .chartXSelection(value: $selected)
+            .chartXSelection(value: $touched)
+            .onChange(of: touched) { _, date in
+                if let date { selected = date }
+            }
             .chartYAxis(.hidden)
             .chartXAxis {
                 AxisMarks(values: .stride(by: .day, count: 3)) { _ in
@@ -307,7 +312,10 @@ struct SleepView: View {
                     RowLine(theme: theme)
                     FactRow(title: tr("Fell asleep and woke up"), value: tr("%@ – %@", time(night.start), time(night.end)), theme: theme)
                     RowLine(theme: theme)
-                    FactRow(title: tr("Sleep missed this week"), value: formatDuration(report.sleepDebt), theme: theme)
+                    FactRow(title: tr("Last 7 nights together"),
+                            // Under half an hour in a week is nothing to catch up on.
+                            value: report.sleepDebt < 30 * 60 ? tr("Slept enough") : tr("%@ short", formatDuration(report.sleepDebt)),
+                            detail: tr("Compared with what your body needs"), theme: theme)
                     ForEach(model.sleepVitals) { reading in
                         RowLine(theme: theme)
                         FactRow(title: reading.kind.title, value: reading.kind.text(reading), detail: reading.kind.usual(reading), theme: theme)
@@ -573,7 +581,8 @@ struct BodyAgeView: View {
         let theme = Theme.rested
         DetailPage(theme: theme) {
             VStack(spacing: 0) {
-                Buddy(mood: model.bodyAge == nil ? .unsure : .rested, isLively: true).frame(width: 150, height: 150)
+                Buddy(mood: model.bodyAge == nil ? .unsure : .rested, isLively: true).frame(width: 230, height: 230)
+                    .padding(.vertical, 12)
                 if let estimate = model.bodyAge {
                     Headline(title: tr("Your body is %@", "\(Int(estimate.bodyAge.rounded()))"),
                              detail: tr("You are %@: %@", "\(estimate.chronologicalAge)", bodyAgeDifference(estimate)), theme: theme)
@@ -585,7 +594,7 @@ struct BodyAgeView: View {
                     SmallPrint(text: tr("A rough estimate from how you live. Not a medical measurement."), theme: theme).padding(.top, 16)
                 } else if model.needsBirthday {
                     Headline(title: tr("I need your birthday"),
-                             detail: tr("In the Health app, tap your picture, then Health Details, and fill in your date of birth."), theme: theme)
+                             detail: tr("In the Health app, open your profile, tap Health Details and fill in your date of birth."), theme: theme)
                         .padding(.bottom, 24)
                     MainButton(title: tr("Open the Health app"), theme: theme) {
                         if let url = URL(string: "x-apple-health://") { openURL(url) }

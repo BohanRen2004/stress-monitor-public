@@ -23,6 +23,9 @@ final class StressViewModel {
     private(set) var todayScores: [StressScore] = []
     /// Sleep so far today, shaded on the trend chart.
     private(set) var todaySleep: [DateInterval] = []
+    /// When today began and what its chart spans, see `StressAnalysis.dayStart`.
+    private(set) var dayStart = Calendar.current.startOfDay(for: .now)
+    private(set) var chartDay: ClosedRange<Date>?
     /// Today's readings taken asleep, which are not scored.
     private(set) var todayAsleepReadings = 0
     private(set) var latestHeartRate: Double?
@@ -90,6 +93,8 @@ final class StressViewModel {
         do {
             // One sheet for the Stress and Today tabs together.
             try await health.requestAuthorization(additional: TodayHealthService.readTypes)
+            // Listening only works once access has been asked for.
+            PhoneNotifier.shared.startObserving()
 
             let now = Date.now
             let startOfToday = calendar.startOfDay(for: now)
@@ -173,6 +178,8 @@ final class StressViewModel {
         baseline = analysis.baseline
         todayScores = analysis.todayScores
         todaySleep = analysis.todaySleep
+        dayStart = analysis.dayStart
+        chartDay = analysis.chartDay(calendar: calendar)
         todayAsleepReadings = analysis.todayAsleepReadings
 
         switch analysis.status {
@@ -189,9 +196,6 @@ final class StressViewModel {
             // Notifications score new readings against the same baseline.
             PhoneNotifier.saveBaseline(BaselineTransfer(baseline: baseline, computedAt: now))
         }
-        // For Siri and Shortcuts ("What's my stress?").
-        if !isDemo, let score = analysis.current, let baseline = analysis.baseline {
-            LatestStress.save(StressSnapshot(score: score, baseline: baseline))
-        }
+        if !isDemo { SharedStore.publish(analysis) }
     }
 }

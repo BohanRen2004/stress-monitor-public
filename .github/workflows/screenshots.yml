@@ -103,6 +103,8 @@ jobs:
           shoot zh-body-hrv-stale -tab body -screen hrv -state stale $zh
           shoot zh-body-hrv-none  -tab body -screen hrv -state nodata $zh
           shoot zh-08-settings   -tab settings $zh
+          shoot zh-08-widget     -tab settings -screen widget $zh
+          shoot zh-day-point     -tab today -screen day -scroll point $zh
           for page in 1 2 3; do
             shoot "zh-09-welcome-$page" -welcome $page $zh
           done
@@ -118,6 +120,8 @@ jobs:
           shoot zh-dark-activity -tab body -screen activity -state noon $zh
           shoot zh-dark-impact   -tab trends -screen impact $zh
           shoot zh-dark-sleep    -tab body -screen sleep $zh
+          shoot zh-dark-settings -tab settings $zh
+          shoot zh-dark-widget   -tab settings -screen widget $zh
           shoot zh-dark-heart    -tab body -screen heart $zh
           xcrun simctl ui "$PHONE" appearance light
           # English
@@ -134,6 +138,7 @@ jobs:
           shoot en-06-body       -tab body
           shoot en-07-sleep      -tab body -screen sleep
           shoot en-08-settings   -tab settings
+          shoot en-08-widget     -tab settings -screen widget
           shoot en-09-welcome    -welcome 1
           # Largest standard text size
           xcrun simctl ui "$PHONE" content_size extra-extra-extra-large
@@ -141,6 +146,7 @@ jobs:
           shoot zh-large-talk    -tab today -screen talk -say 我好像感冒了 $zh
           shoot zh-large-trends  -tab trends $zh
           shoot zh-large-body    -tab body $zh
+          shoot zh-large-settings -tab settings $zh
           shoot zh-large-day     -tab today -screen day -day 2 $zh
           shoot zh-large-activity -tab body -screen activity $zh
           xcrun simctl ui "$PHONE" content_size large
@@ -178,6 +184,10 @@ jobs:
           shoot_watch zh-6-breathe   -sheet breathe $zh
           shoot_watch zh-8-hrv       -sheet hrv $zh
           shoot_watch zh-7-mood      -sheet mood $zh
+          shoot_watch en-2-today     -page today
+          shoot_watch en-4-detail    -sheet detail
+          shoot_watch en-6-breathe   -sheet breathe
+          shoot_watch en-7-mood      -sheet mood
           shoot_watch diag-1 -diagnostics YES
 
       - uses: actions/upload-artifact@v4
