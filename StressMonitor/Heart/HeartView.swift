@@ -122,8 +122,9 @@ private struct BloodPressureChart: View {
         }
         .chartForegroundStyleScale([tr("Systolic (upper)"): Palette.fixed(0x3F74E3), tr("Diastolic (lower)"): Palette.fixed(0x807CE6)])
         .chartYScale(domain: 40...180)
+        // Room for the last date, which starts at the newest reading.
+        .chartXScale(range: .plotDimension(endPadding: 32))
         .chartXAxis {
-            // "12/20": short enough that the last one is never cut off.
             AxisMarks { _ in
                 AxisGridLine()
                 AxisValueLabel(format: .dateTime.month(.defaultDigits).day().locale(L10n.locale))

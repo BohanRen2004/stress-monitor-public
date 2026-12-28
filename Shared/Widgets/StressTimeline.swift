@@ -128,6 +128,6 @@ extension StressSnapshot {
     }
 
     static let example = StressSnapshot(
-        date: .now, value: 62, level: .moderate, hrvMs: 42, baselineHRVMs: 51, isCalibrated: true
+        date: .now, value: 54, level: .moderate, hrvMs: 45, baselineHRVMs: 51, isCalibrated: true
     )
 }
