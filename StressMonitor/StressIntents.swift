@@ -9,10 +9,10 @@ struct CurrentStressIntent: AppIntent {
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         guard let snapshot = SharedStore.snapshot, snapshot.isCurrent(at: .now) else {
-            return .result(dialog: IntentDialog(stringLiteral: tr("There is no stress reading from today yet. Open Phewy to update it.")))
+            return .result(dialog: IntentDialog(stringLiteral: tr("There’s no stress reading yet today. Open Phewy to check again.")))
         }
         let time = snapshot.date.formatted(.dateTime.hour().minute().locale(L10n.locale))
-        let text = tr("Your estimated stress is %@, %@, from the HRV reading at %@. Your HRV was %@ ms against a usual %@ ms.",
+        let text = tr("Your estimated stress is %@ out of 100, which is %@. That’s from your reading at %@, when your HRV was %@ ms. Your usual is %@ ms.",
                       "\(snapshot.value)", tr(snapshot.level.title).lowercased(with: L10n.locale), time,
                       "\(Int(snapshot.hrvMs.rounded()))", "\(Int(snapshot.baselineHRVMs.rounded()))")
         return .result(dialog: IntentDialog(stringLiteral: text))

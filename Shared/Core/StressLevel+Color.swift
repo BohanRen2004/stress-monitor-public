@@ -5,9 +5,18 @@ extension StressLevel {
     /// The state as a headline.
     var headline: String {
         switch self {
-        case .low: tr("You are relaxed")
-        case .moderate: tr("You are a bit tense")
-        case .high: tr("You are tense")
+        case .low: tr("You’re calm")
+        case .moderate: tr("You’re a bit stressed")
+        case .high: tr("You’re stressed")
+        }
+    }
+
+    /// The state inside a sentence or after a colon: "usually a bit stressed".
+    var phrase: String {
+        switch self {
+        case .low: tr("calm")
+        case .moderate: tr("a bit stressed")
+        case .high: tr("stressed")
         }
     }
 

@@ -21,16 +21,16 @@ struct FeelView: View {
         let theme = Theme.plain
         DetailPage(theme: theme) {
             VStack(spacing: 6) {
-                Headline(title: tr("How do you feel?"), detail: picked == nil ? tr("Tap the one most like you") : tr("Noted"), theme: theme)
+                Headline(title: tr("How do you feel?"), detail: picked == nil ? tr("Pick the face that fits") : tr("Logged"), theme: theme)
                     .padding(.bottom, 24)
                 ForEach(Array(Mood.allCases.reversed())) { mood in
                     row(mood, theme: theme)
                 }
                 Group {
                     if picked == nil {
-                        TextLink(title: tr("What I noted before"), theme: theme) { router.open(.feelings) }
+                        TextLink(title: tr("See my past moods"), theme: theme) { router.open(.feelings) }
                     } else {
-                        MainButton(title: tr("Wrong one, undo"), theme: theme) {
+                        MainButton(title: tr("Undo"), theme: theme) {
                             withAnimation(.snappy) { picked = nil }
                         }
                     }
@@ -91,7 +91,7 @@ struct FeelingsView: View {
                             Buddy(mood: BuddyMood(row.mood)).frame(width: 48, height: 48)
                             Text(row.mood.title).font(.body.weight(.bold)).foregroundStyle(theme.ink)
                             Spacer(minLength: 8)
-                            Text(tr("average %@ of 100, %@ times", "\(Int(row.averageStress.rounded()))", "\(row.count)"))
+                            Text(tr("Average %@ out of 100, logged %@×", "\(Int(row.averageStress.rounded()))", "\(row.count)"))
                                 .font(.callout)
                                 .foregroundStyle(theme.sub)
                         }
@@ -114,21 +114,21 @@ struct FeelingsView: View {
     private func title(_ insight: MoodStressInsight) -> String {
         guard insight.isReady else { return tr("Tell me a few more times") }
         switch insight.tracksFeeling {
-        case true?: return tr("I usually get you right")
-        case false?: return tr("I do not get you yet")
+        case true?: return tr("I usually read you right")
+        case false?: return tr("I don’t get you yet")
         case nil: return tr("Tell me a few more times")
         }
     }
 
     private func detail(_ insight: MoodStressInsight) -> String {
         guard insight.isReady else {
-            return tr("After %@ times I can tell whether my guess matches how you feel. So far: %@.",
+            return tr("Log your mood %@ times and I can tell you how well I read you. So far: %@.",
                       "\(MoodStressInsight.minimumCheckIns)", "\(insight.scoredCheckIns)")
         }
         switch insight.tracksFeeling {
-        case true?: return tr("When you feel bad, my number is clearly higher")
-        case false?: return tr("My number is about the same however you feel. Sleep, coffee and exercise move it too.")
-        case nil: return tr("I need both good and bad moments to compare")
+        case true?: return tr("When you feel bad, my stress score is clearly higher")
+        case false?: return tr("My score is about the same whether you feel good or bad. Sleep, coffee, and exercise affect it too.")
+        case nil: return tr("Log both good and bad moments so I can compare")
         }
     }
 }

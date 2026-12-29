@@ -30,27 +30,27 @@ struct TodayView: View {
     private func content(size: CGSize, now: Date) -> some View {
         switch model.phase {
         case .idle, .loading:
-            WaitingContent(title: tr("One moment"), detail: tr("Looking at what your watch measured"), size: size)
+            WaitingContent(title: tr("One moment…"), detail: tr("Checking your watch’s readings"), size: size)
         case .unavailable(let message):
             WaitingContent(title: tr("I need an iPhone with an Apple Watch"), detail: message, size: size)
         case .failed(let message):
-            WaitingContent(title: tr("I could not read your health data"), detail: message,
+            WaitingContent(title: tr("I couldn’t read your health data"), detail: message,
                            button: tr("Try again"), action: { Task { await model.load() } }, size: size)
         case .noData:
             NoDataContent(size: size) { await model.load() }
         case .collecting(let days, let needed):
-            WaitingContent(title: tr("I am getting to know you"),
-                           detail: tr("Day %@ of %@. Keep wearing your watch; your stress shows up here by itself.", "\(days)", "\(needed)"),
+            WaitingContent(title: tr("I’m getting to know you"),
+                           detail: tr("Day %@ of %@. Just keep wearing your watch. Your stress will show up here.", "\(days)", "\(needed)"),
                            progress: Double(days) / Double(max(needed, 1)), size: size)
         case .noReadingToday:
             WaitingContent(
-                title: tr("I have not seen you today"),
+                title: tr("I haven’t seen you today"),
                 detail: model.todayAsleepReadings > 0
-                    ? tr("So far I only measured you asleep, and that does not count as stress.")
-                    : tr("Your watch measures by itself when you are awake and sit still."),
-                button: tr("How to measure now"), action: { router.open(.measure) },
+                    ? tr("So far I only have readings from while you slept, and those don’t count toward stress.")
+                    : tr("Your watch takes readings on its own when you’re awake and sitting still."),
+                button: tr("How to get a reading"), action: { router.open(.measure) },
                 // Someone ill in bed has no reading taken awake yet.
-                link: tr("Tell me how you are"), linkAction: { router.open(.talk) }, size: size
+                link: tr("Feeling off? Tell me"), linkAction: { router.open(.talk) }, size: size
             )
         case .ready:
             if let score = model.current {
@@ -63,10 +63,11 @@ struct TodayView: View {
         let theme: Theme = isFresh ? .level(score.level) : .unsure
         let side = min(230, max(130, size.height * 0.27))
         return VStack(spacing: 0) {
-            Headline(title: isFresh ? score.level.headline : tr("I am not sure how you are now"),
-                     size: isFresh ? 48 : 36, theme: theme)
+            Headline(title: isFresh ? score.level.headline : tr("I’m not sure how you are now"),
+                     // "You’re a bit stressed" has to stay on one line.
+                     size: isFresh ? (L10n.isChinese ? 48 : 37) : 36, theme: theme)
             if isFresh {
-                Text(tr("%@, %@", StressScale.comparison(score.value), advice(score.level)))
+                Text(tr("%@. %@", StressScale.comparison(score.value), advice(score.level)))
                     .font(.body.weight(.semibold))
                     .foregroundStyle(theme.ink)
                     .multilineTextAlignment(.center)
@@ -85,7 +86,7 @@ struct TodayView: View {
             HStack(spacing: 6) {
                 Text(isFresh
                      ? tr("Measured %@", timeAgo(score.date, now: now))
-                     : tr("Last measured %@: %@", timeAgo(score.date, now: now), score.level.headline))
+                     : tr("Last reading %@: %@", timeAgo(score.date, now: now), score.level.phrase))
                 Button { router.open(.why) } label: {
                     Text(tr("Why?")).fontWeight(.bold).underline().foregroundStyle(theme.ink)
                         .padding(.vertical, 6)
@@ -98,9 +99,9 @@ struct TodayView: View {
             .padding(.bottom, 6)
 
             if !isFresh {
-                MainButton(title: tr("How to measure now"), theme: theme) { router.open(.measure) }
+                MainButton(title: tr("How to get a reading"), theme: theme) { router.open(.measure) }
             } else if score.level == .low {
-                MainButton(title: tr("Note how I feel"), theme: theme) { router.open(.feel) }
+                MainButton(title: tr("Log how I feel"), theme: theme) { router.open(.feel) }
             } else {
                 MainButton(title: tr("Breathe for 1 minute"), theme: theme) { router.open(.breathe) }
             }
@@ -118,7 +119,7 @@ struct TodayView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(Press())
-            .accessibilityHint(tr("Opens today in detail"))
+            .accessibilityHint(tr("Shows your whole day"))
             .padding(.top, 16)
 
             // Side by side, or one under the other with large text.
@@ -137,16 +138,16 @@ struct TodayView: View {
         if isFresh, score.level == .low {
             PillButton(title: tr("Breathe"), systemImage: "wind", theme: theme) { router.open(.breathe) }
         } else {
-            PillButton(title: tr("My feelings"), systemImage: "face.smiling", theme: theme) { router.open(.feel) }
+            PillButton(title: tr("Log my mood"), systemImage: "face.smiling", theme: theme) { router.open(.feel) }
         }
-        PillButton(title: tr("Feeling unwell?"), systemImage: "bubble.left", theme: theme) { router.open(.talk) }
+        PillButton(title: tr("Feeling off?"), systemImage: "bubble.left", theme: theme) { router.open(.talk) }
     }
 
     private func advice(_ level: StressLevel) -> String {
         switch level {
-        case .low: tr("carry on")
-        case .moderate: tr("walk a little")
-        case .high: tr("take a break")
+        case .low: tr("Keep it up.")
+        case .moderate: tr("Take a short walk.")
+        case .high: tr("Take a break.")
         }
     }
 }
@@ -169,9 +170,9 @@ enum DayPart: CaseIterable {
 
     var title: String {
         switch self {
-        case .night: tr("Night")
+        case .night: tr("Overnight")
         case .morning: tr("Morning")
-        case .noon: tr("Noon")
+        case .noon: tr("Midday")
         case .afternoon: tr("Afternoon")
         case .evening: tr("Evening")
         }
@@ -193,7 +194,7 @@ private struct DayStrip: View {
                 SmallBuddy(mood: state.mood, title: item.part.title, word: state.word, theme: theme)
             }
             SmallBuddy(mood: isFresh ? BuddyMood(latest.level) : .unsure, title: tr("Now"),
-                       word: isFresh ? latest.level.word : tr("Not measured"), theme: theme)
+                       word: isFresh ? latest.level.word : tr("No reading"), theme: theme)
         }
         .contentShape(Rectangle())
     }
@@ -222,7 +223,7 @@ private struct DayStrip: View {
         }
         let asleep = model.todaySleep.compactMap { $0.intersection(with: window)?.duration }.reduce(0, +)
         if asleep >= window.duration / 2 { return (.sleepy, tr("Asleep")) }
-        return (.unsure, tr("Not measured"))
+        return (.unsure, tr("No reading"))
     }
 }
 
@@ -246,17 +247,17 @@ struct NoDataContent: View {
     var body: some View {
         let theme = Theme.unsure
         VStack(spacing: 0) {
-            Headline(title: tr("I cannot see you yet"), detail: tr("Health access is probably turned off"), size: 42, theme: theme)
+            Headline(title: tr("I can’t see your data yet"), detail: tr("Access to Health is probably off"), size: 42, theme: theme)
             Spacer(minLength: 8)
             Buddy(mood: .unsure, face: .uneasy, isLively: true)
                 .frame(width: min(190, size.height * 0.28), height: min(190, size.height * 0.28))
             Spacer(minLength: 8)
             StepList(steps: [
-                tr("Open Settings and go back to its first page"),
+                tr("Open Settings and go back to the main list"),
                 tr("Tap Privacy & Security, then Health"),
-                tr("Tap %@ and turn everything on, then come back here", appName),
+                tr("Tap %@, turn everything on, and come back here", appName),
             ], theme: theme)
-            Text(tr("Already on? Wear your watch and sit still. The first measurement can take a few hours."))
+            Text(tr("Already on? Then wear your watch and sit still for a while. Your first reading can take a few hours."))
                 .font(.subheadline)
                 .foregroundStyle(theme.sub)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -265,7 +266,7 @@ struct NoDataContent: View {
             MainButton(title: tr("Open Settings"), theme: theme) {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             }
-            TextLink(title: isRetrying ? tr("Checking…") : tr("Done, try again"), theme: theme) {
+            TextLink(title: isRetrying ? tr("Checking…") : tr("I did it, check again"), theme: theme) {
                 isRetrying = true
                 Task {
                     await retry()
@@ -308,13 +309,13 @@ struct MeasureView: View {
         DetailPage(theme: theme) {
             VStack(spacing: 28) {
                 Buddy(mood: .calm, isLively: true).frame(width: 150, height: 150)
-                Headline(title: tr("Let me take a look"), detail: tr("About 1 minute, on your watch"), theme: theme)
+                Headline(title: tr("Let me take a look"), detail: tr("It takes about 1 minute on your watch"), theme: theme)
                 StepList(steps: [
-                    tr("Put your watch on snugly and sit down"),
-                    tr("On the watch, open the Mindfulness app and start Breathe for 1 minute"),
+                    tr("Sit down and make sure your watch fits snugly"),
+                    tr("On your watch, open the Mindfulness app and do a 1-minute Breathe session"),
                     tr("Come back here and pull down to refresh"),
                 ], theme: theme)
-                SmallPrint(text: tr("You can also just wait. The watch measures by itself when you sit still, but not when you move."), theme: theme)
+                SmallPrint(text: tr("Or just wait. Your watch takes readings on its own when you sit still, but not while you’re moving."), theme: theme)
                 MainButton(title: tr("Got it"), theme: theme) { router.back() }
             }
         }

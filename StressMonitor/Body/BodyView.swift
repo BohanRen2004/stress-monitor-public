@@ -28,11 +28,11 @@ struct BodyView: View {
     private func content(size: CGSize) -> some View {
         switch model.phase {
         case .idle, .loading:
-            WaitingContent(title: tr("One moment"), detail: tr("Looking at your sleep and activity"), size: size)
+            WaitingContent(title: tr("One moment…"), detail: tr("Checking your sleep and activity"), size: size)
         case .unavailable:
-            WaitingContent(title: tr("I need an iPhone with an Apple Watch"), detail: tr("Health data is not available on this device."), size: size)
+            WaitingContent(title: tr("I need an iPhone with an Apple Watch"), detail: tr("This device has no health data."), size: size)
         case .failed(let message):
-            WaitingContent(title: tr("I could not read your health data"), detail: message,
+            WaitingContent(title: tr("I couldn’t read your health data"), detail: message,
                            button: tr("Try again"), action: { Task { await model.load() } }, size: size)
         case .noData:
             NoDataContent(size: size) { await model.load() }
@@ -48,11 +48,11 @@ struct BodyView: View {
         let strain = today.strain.value
         let target = report.readiness?.targetStrain
         switch activityAdvice(ActivityStanding.make(days: model.activity, today: now), strain: strain, target: target, now: now) {
-        case .enough: return tr("more than enough")
-        case .daylight: return tr("get some sun")
+        case .enough: return tr("plenty for today")
+        case .daylight: return tr("get some daylight")
         case .walk: return tr("take a walk")
         case .fine:
-            guard let target else { return strain < 6 ? tr("not much yet") : tr("fairly active") }
+            guard let target else { return strain < 6 ? tr("not much yet") : tr("pretty active") }
             return strain >= target.lowerBound ? tr("just right") : tr("room for more")
         }
     }
@@ -82,13 +82,13 @@ struct BodyView: View {
                 .frame(width: side, height: side)
             Spacer(minLength: 4)
             if let recovery = today.recovery {
-                EndsBar(fraction: Double(recovery.value) / 100, low: tr("Tired"), high: tr("Fresh"),
+                EndsBar(fraction: Double(recovery.value) / 100, low: tr("Drained"), high: tr("Rested"),
                         tint: Palette.fixed(0x3F74E3), theme: theme)
                     .padding(.bottom, 4)
             }
             HRVRow(theme: theme)
             RowLine(theme: theme)
-            LinkRow(title: tr("Sleep"), value: today.sleepPerformance.map(sleepAnswer) ?? tr("Not measured"), theme: theme) { router.open(.sleep) }
+            LinkRow(title: tr("Sleep"), value: today.sleepPerformance.map(sleepAnswer) ?? tr("No reading"), theme: theme) { router.open(.sleep) }
             RowLine(theme: theme)
             LinkRow(title: tr("Activity"), value: activityAnswer(report, today: today), theme: theme) { router.open(.activity) }
             RowLine(theme: theme)
@@ -96,17 +96,17 @@ struct BodyView: View {
             RowLine(theme: theme)
             LinkRow(title: tr("Body age"), value: bodyAgeAnswer, theme: theme) { router.open(.bodyAge) }
             RowLine(theme: theme)
-            LinkRow(title: tr("Any alcohol or coffee today?"), theme: theme) { router.open(.journal) }
+            LinkRow(title: tr("Any coffee or alcohol today?"), theme: theme) { router.open(.journal) }
         }
         .frame(minHeight: size.height)
     }
 
     private func headline(_ recovery: RecoveryScore?) -> String {
         switch recovery?.zone {
-        case .green: tr("Well recovered")
-        case .yellow: tr("Half recovered")
-        case .red: tr("Not recovered yet")
-        case nil: tr("I do not know how rested you are")
+        case .green: tr("Well rested")
+        case .yellow: tr("Partly rested")
+        case .red: tr("Still recovering")
+        case nil: tr("I can’t tell how rested you are")
         }
     }
 
@@ -120,15 +120,15 @@ struct BodyView: View {
 
     private func advice(_ report: DailyReport) -> String {
         switch report.readiness?.level {
-        case .push: tr("You can go hard today.")
-        case .moderate: tr("Normal exercise is fine today.")
+        case .push: tr("You’re ready to push hard today.")
+        case .moderate: tr("You’re good for a normal workout.")
         case .rest: tr("Take it easy today.")
-        case nil: tr("Wear your watch to bed for a week, and I will know.")
+        case nil: tr("Wear your watch to bed for a week and I’ll tell you.")
         }
     }
 
     private var bodyAgeAnswer: String {
-        guard let estimate = model.bodyAge else { return tr("not known yet") }
+        guard let estimate = model.bodyAge else { return tr("still learning") }
         return bodyAgeDifference(estimate)
     }
 }
@@ -136,7 +136,7 @@ struct BodyView: View {
 func sleepAnswer(_ performance: Double) -> String {
     switch performance {
     case 0.9...: tr("Slept enough")
-    case 0.75..<0.9: tr("Slept a little short")
+    case 0.75..<0.9: tr("Slept a bit too little")
     default: tr("Slept too little")
     }
 }
@@ -154,6 +154,8 @@ func bodyAgeDifference(_ estimate: BodyAgeEstimate) -> String {
     let difference = (estimate.bodyAge - Double(estimate.chronologicalAge)).rounded()
     let years = "\(Int(abs(difference)))"
     if difference == 0 { return tr("about the same as your real age") }
+    if difference == -1 { return tr("1 year younger") }
+    if difference == 1 { return tr("1 year older") }
     return difference < 0 ? tr("%@ years younger", years) : tr("%@ years older", years)
 }
 
@@ -170,17 +172,17 @@ struct RecoveryView: View {
             if let report = model.report, let recovery = report.today?.recovery {
                 VStack(spacing: 0) {
                     Buddy(mood: .rested, isLively: true).frame(width: 120, height: 120)
-                    Headline(title: tr("How I can tell"), detail: tr("%@ of 100 recovered", "\(recovery.value)"), theme: theme)
+                    Headline(title: tr("How I can tell"), detail: tr("Recovery: %@ out of 100", "\(recovery.value)"), theme: theme)
                         .padding(.bottom, 8)
-                    part(tr("Heartbeat while asleep"), recovery.hrvPart,
-                         detail: tr("The gaps between heartbeats (HRV) averaged %@ ms. This counts most.", "\(Int(recovery.nightlyHRVMs.rounded()))"), theme: theme)
+                    part(tr("HRV while you slept"), recovery.hrvPart,
+                         detail: tr("Your HRV averaged %@ ms. This counts the most.", "\(Int(recovery.nightlyHRVMs.rounded()))"), theme: theme)
                     RowLine(theme: theme)
-                    part(tr("Heartbeat at rest"), recovery.restingHRPart, detail: tr("Slower than usual means better rested."), theme: theme)
+                    part(tr("Resting heart rate"), recovery.restingHRPart, detail: tr("Lower than usual is a good sign."), theme: theme)
                     RowLine(theme: theme)
-                    part(tr("Sleep"), recovery.sleepPart, detail: tr("How much of what you need you got."), theme: theme)
+                    part(tr("Sleep"), recovery.sleepPart, detail: tr("How close you got to the sleep you need."), theme: theme)
                     RowLine(theme: theme)
                     HistoryChart(days: report.days, theme: theme).padding(.vertical, 20)
-                    SmallPrint(text: tr("Each is compared with what is usual for you. This is an estimate, not a medical check."), theme: theme)
+                    SmallPrint(text: tr("Each one is compared with your own usual. This is an estimate, not medical advice."), theme: theme)
                         .padding(.bottom, 20)
                     MainButton(title: tr("Got it"), theme: theme) { router.back() }
                 }
@@ -190,9 +192,9 @@ struct RecoveryView: View {
 
     private func part(_ title: String, _ value: Double?, detail: String, theme: Theme) -> some View {
         let word: String = switch value {
-        case nil: tr("Not measured")
+        case nil: tr("No reading")
         case .some(67...): tr("good")
-        case .some(34..<67): tr("medium")
+        case .some(34..<67): tr("okay")
         default: tr("low")
         }
         return FactRow(title: title, value: word, detail: detail, theme: theme)
@@ -232,9 +234,9 @@ private struct HistoryChart: View {
 
     private func text(_ value: Double) -> String {
         switch metric {
-        case .recovery: tr("%@ of 100", "\(Int(value.rounded()))")
+        case .recovery: tr("%@ out of 100", "\(Int(value.rounded()))")
         case .sleep: formatDuration(value * 3600)
-        case .activity: tr("%@ of 21", String(format: "%.1f", value))
+        case .activity: tr("%@ out of 21", String(format: "%.1f", value))
         }
     }
 
@@ -242,10 +244,10 @@ private struct HistoryChart: View {
         let values = days.compactMap(value)
         if let selected, let day = days.first(where: { Calendar.current.isDate($0.day, inSameDayAs: selected) }) {
             let date = day.day.formatted(.dateTime.month().day().locale(L10n.locale))
-            return "\(date)  \(value(day).map(text) ?? tr("Not measured"))"
+            return "\(date)  \(value(day).map(text) ?? tr("No reading"))"
         }
-        guard !values.isEmpty else { return tr("Not measured") }
-        return tr("On average %@. Tap a day to see it.", text(values.reduce(0, +) / Double(values.count)))
+        guard !values.isEmpty else { return tr("No reading") }
+        return tr("Average: %@. Tap a day to see more.", text(values.reduce(0, +) / Double(values.count)))
     }
 
     var body: some View {
@@ -310,9 +312,9 @@ struct SleepView: View {
                     RowLine(theme: theme)
                     VitalFindings(readings: model.sleepVitals, theme: theme)
                     RowLine(theme: theme)
-                    FactRow(title: tr("Fell asleep and woke up"), value: tr("%@ – %@", time(night.start), time(night.end)), theme: theme)
+                    FactRow(title: tr("Asleep from"), value: tr("%@ – %@", time(night.start), time(night.end)), theme: theme)
                     RowLine(theme: theme)
-                    FactRow(title: tr("Last 7 nights together"),
+                    FactRow(title: tr("Sleep over the last 7 nights"),
                             // Under half an hour in a week is nothing to catch up on.
                             value: report.sleepDebt < 30 * 60 ? tr("Slept enough") : tr("%@ short", formatDuration(report.sleepDebt)),
                             detail: tr("Compared with what your body needs"), theme: theme)
@@ -321,14 +323,14 @@ struct SleepView: View {
                         FactRow(title: reading.kind.title, value: reading.kind.text(reading), detail: reading.kind.usual(reading), theme: theme)
                     }
                     SmallPrint(text: report.todaySleepIsFromYesterday
-                               ? tr("This is your last sleep, which ended yesterday. The next one shows up after you wake.")
-                               : tr("Compared with your own last 14 nights. Not a medical check."), theme: theme)
+                               ? tr("This is the sleep you woke up from yesterday. Your next one will show up after you wake.")
+                               : tr("Compared with your own last 14 nights. Not medical advice."), theme: theme)
                         .padding(.top, 16)
                 }
             } else {
                 VStack(spacing: 20) {
-                    Headline(title: tr("I did not see you sleep"),
-                             detail: tr("Wear your watch to bed and turn on Sleep Focus. In the morning it all shows up here."), theme: theme)
+                    Headline(title: tr("No sleep recorded"),
+                             detail: tr("Wear your watch to bed with Sleep Focus on. You’ll see your sleep here in the morning."), theme: theme)
                     SleepingBuddy().frame(maxWidth: 290)
                 }
                 .padding(.top, 12)
@@ -385,9 +387,9 @@ private struct VitalFindings: View {
                 Finding(title: title(reading), detail: reason(reading), theme: theme)
             }
             if known.isEmpty {
-                Finding(title: tr("Still learning your nights"), detail: tr("After 5 nights I can tell what is unusual for you."), theme: theme)
+                Finding(title: tr("Still learning how you sleep"), detail: tr("After 5 nights, I’ll be able to spot what’s unusual for you."), theme: theme)
             } else if unusual.isEmpty {
-                Finding(title: tr("Everything as usual"), detail: tr("Heartbeat, breathing and temperature are like your other nights."), theme: theme)
+                Finding(title: tr("Nothing unusual"), detail: tr("Your heart rate, breathing, and temperature look like your other nights."), theme: theme)
             }
         }
     }
@@ -402,9 +404,9 @@ private struct VitalFindings: View {
         case .heartRate:
             return isAbove ? tr("Your heart beat faster than usual") : tr("Your heart beat slower than usual")
         case .hrv:
-            return isAbove ? tr("You were more relaxed than usual") : tr("You were tenser than usual")
+            return isAbove ? tr("You were calmer than usual in your sleep") : tr("You were more stressed than usual in your sleep")
         case .respiratoryRate:
-            return isAbove ? tr("You breathed faster than usual") : tr("You breathed slower than usual")
+            return isAbove ? tr("Your breathing was faster than usual") : tr("Your breathing was slower than usual")
         case .oxygenSaturation:
             return isAbove ? tr("Your blood oxygen was higher than usual") : tr("Your blood oxygen was lower than usual")
         }
@@ -412,17 +414,17 @@ private struct VitalFindings: View {
 
     private func reason(_ reading: VitalReading) -> String {
         reading.kind == .wristTemperature
-            ? tr("A warm room or alcohol can do that. The start of a cold can too.")
-            : tr("A late meal, alcohol, a short night or the start of a cold can do that.")
+            ? tr("Common reasons: a warm room, alcohol, or a cold coming on.")
+            : tr("Common reasons: a late dinner, alcohol, too little sleep, or a cold coming on.")
     }
 }
 
 extension VitalKind {
     var title: String {
         switch self {
-        case .hrv: tr("Gaps between heartbeats")
-        case .heartRate: tr("Heartbeats a minute")
-        case .respiratoryRate: tr("Breaths a minute")
+        case .hrv: tr("HRV while asleep")
+        case .heartRate: tr("Heart rate (bpm)")
+        case .respiratoryRate: tr("Breathing rate")
         case .oxygenSaturation: tr("Blood oxygen")
         case .wristTemperature: tr("Wrist temperature")
         }
@@ -437,7 +439,7 @@ extension VitalKind {
 
     func usual(_ reading: VitalReading) -> String {
         guard let low = reading.usualLow, let high = reading.usualHigh, let usual = reading.usual else {
-            return tr("Needs 5 earlier nights")
+            return tr("Needs 5 nights first")
         }
         if self == .wristTemperature {
             return tr("Usually %@ to %@", format(low - usual, signed: true), format(high - usual, signed: true))
@@ -479,12 +481,12 @@ struct ActivityView: View {
                     if let daylight = standing.daylight {
                         SunScene(fraction: daylight.today / max(daylight.usual ?? 0, ActivityStanding.daylightGoal), theme: theme)
                             .padding(.top, 20)
-                        SmallPrint(text: tr("The longer you are outdoors, the higher the sun climbs."), theme: theme).padding(.top, 8)
+                        SmallPrint(text: tr("The longer you’re outside, the higher the sun climbs."), theme: theme).padding(.top, 8)
                     } else {
                         Buddy(mood: .rested, isLively: true).frame(width: 150, height: 150).padding(.top, 12)
                     }
                     VStack(spacing: 0) {
-                        if let daylight = standing.daylight { goal(tr("Sun"), daylight, text: minutes) }
+                        if let daylight = standing.daylight { goal(tr("Time in daylight"), daylight, text: minutes) }
                         goal(tr("Walking"), standing.steps, text: { tr("%@ steps", stepText($0)) }, plain: stepText)
                         goal(tr("Exercise"), standing.exercise, text: minutes)
                     }
@@ -495,13 +497,13 @@ struct ActivityView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, 24)
                         .padding(.bottom, 14)
-                    EndsBar(fraction: strain / 21, low: tr("Did not move"), high: tr("Gave it everything"),
+                    EndsBar(fraction: strain / 21, low: tr("Barely moved"), high: tr("All out"),
                             tint: Palette.fixed(0x3F74E3), theme: theme,
                             target: target.map { ($0.lowerBound / 21)...($0.upperBound / 21) })
                     if target != nil {
-                        SmallPrint(text: tr("The pale stretch is a good amount for today."), theme: theme).padding(.top, 8)
+                        SmallPrint(text: tr("The lighter part is a good target for today."), theme: theme).padding(.top, 8)
                     }
-                    SmallPrint(text: tr("Counted from your heartbeat all day. An estimate, not a medical measurement."), theme: theme)
+                    SmallPrint(text: tr("Based on your heart rate all day. An estimate, not a medical measurement."), theme: theme)
                         .padding(.top, 16)
                 }
             }
@@ -519,25 +521,25 @@ struct ActivityView: View {
 
     private func headline(_ advice: ActivityStanding.Advice, strain: Double, target: ClosedRange<Double>?) -> String {
         switch advice {
-        case .enough: return tr("That is enough for today")
-        case .daylight: return tr("Go and get some sun")
+        case .enough: return tr("That’s enough for today")
+        case .daylight: return tr("Get some daylight")
         case .walk: return tr("Go for a walk")
         case .fine:
-            guard let target else { return strain < 6 ? tr("You have not moved much") : tr("You have been active") }
+            guard let target else { return strain < 6 ? tr("You haven’t moved much today") : tr("You’ve been active today") }
             return strain >= target.lowerBound ? tr("Just the right amount") : tr("You could move a bit more")
         }
     }
 
     private func detail(_ advice: ActivityStanding.Advice, standing: ActivityStanding, strain: Double, target: ClosedRange<Double>?) -> String? {
         switch advice {
-        case .enough: return tr("Give your body a rest now")
+        case .enough: return tr("Time to let your body rest")
         case .daylight:
             let spent = Int((standing.daylight?.today ?? 0).rounded())
-            return spent < 1 ? tr("You have not been outdoors today") : tr("Only %@ minutes outdoors today", "\(spent)")
-        case .walk: return tr("You have walked much less than usual today")
+            return spent < 1 ? tr("You haven’t been outside today") : tr("Only %@ min outside today", "\(spent)")
+        case .walk: return tr("You’ve walked a lot less than usual today")
         case .fine:
             guard let target else { return nil }
-            return strain >= target.lowerBound ? tr("It fits how recovered you are") : tr("A walk would do")
+            return strain >= target.lowerBound ? tr("A good match for how rested you are") : tr("A walk would do it")
         }
     }
 }
@@ -584,30 +586,30 @@ struct BodyAgeView: View {
                 Buddy(mood: model.bodyAge == nil ? .unsure : .rested, isLively: true).frame(width: 230, height: 230)
                     .padding(.vertical, 12)
                 if let estimate = model.bodyAge {
-                    Headline(title: tr("Your body is %@", "\(Int(estimate.bodyAge.rounded()))"),
-                             detail: tr("You are %@: %@", "\(estimate.chronologicalAge)", bodyAgeDifference(estimate)), theme: theme)
+                    Headline(title: tr("Your body age is %@", "\(Int(estimate.bodyAge.rounded()))"),
+                             detail: tr("You’re %@. That’s %@.", "\(estimate.chronologicalAge)", bodyAgeDifference(estimate)), theme: theme)
                         .padding(.bottom, 16)
                     ForEach(Array(estimate.factors.enumerated()), id: \.element.name) { index, factor in
                         if index > 0 { RowLine(theme: theme) }
                         FactRow(title: tr(factor.name), value: effect(factor.years), theme: theme)
                     }
-                    SmallPrint(text: tr("A rough estimate from how you live. Not a medical measurement."), theme: theme).padding(.top, 16)
+                    SmallPrint(text: tr("A rough estimate based on your habits, not a medical measurement."), theme: theme).padding(.top, 16)
                 } else if model.needsBirthday {
                     Headline(title: tr("I need your birthday"),
-                             detail: tr("In the Health app, open your profile, tap Health Details and fill in your date of birth."), theme: theme)
+                             detail: tr("In the Health app, open your profile, tap Health Details, and add your date of birth."), theme: theme)
                         .padding(.bottom, 24)
                     MainButton(title: tr("Open the Health app"), theme: theme) {
                         if let url = URL(string: "x-apple-health://") { openURL(url) }
                     }
                 } else {
-                    Headline(title: tr("I do not know yet"), detail: tr("I need a few days of steps, sleep and heartbeat first."), theme: theme)
+                    Headline(title: tr("I don’t know yet"), detail: tr("Wear your watch for a few days so I can see your steps, sleep, and heart rate."), theme: theme)
                 }
             }
         }
     }
 
     private func effect(_ years: Double) -> String {
-        if abs(years) < 0.5 { return tr("hardly any difference") }
+        if abs(years) < 0.5 { return tr("little difference") }
         return years < 0 ? tr("makes you younger") : tr("makes you older")
     }
 }
@@ -630,7 +632,7 @@ struct JournalView: View {
         let selected = log.tags(on: day)
         DetailPage(theme: theme) {
             VStack(spacing: 0) {
-                Headline(title: tr("Any of these?"), detail: tr("One tap notes it, another takes it back"), theme: theme)
+                Headline(title: tr("Any of these?"), detail: tr("Tap to add. Tap again to undo."), theme: theme)
                 Picker(tr("Day"), selection: $showsEarlier) {
                     Text(tr("Before next sleep")).tag(false)
                     Text(tr("Before last sleep")).tag(true)
@@ -661,7 +663,7 @@ struct JournalView: View {
                     .accessibilityAddTraits(isOn ? .isSelected : [])
                     RowLine(theme: theme)
                 }
-                SmallPrint(text: tr("After a few weeks I can tell you which of these leaves you less recovered."), theme: theme)
+                SmallPrint(text: tr("In a few weeks, I’ll show you which of these leaves you more drained."), theme: theme)
                     .padding(.top, 20)
             }
         }

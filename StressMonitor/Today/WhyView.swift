@@ -26,8 +26,8 @@ struct WhyView: View {
                     Headline(
                         title: tr("How I can tell"),
                         detail: count == 0
-                            ? tr("%@: everything was about as usual", time(score.date))
-                            : tr("%@: your watch noticed %@ of 3 things", time(score.date), "\(count)"),
+                            ? tr("At %@, everything looked about the same as usual", time(score.date))
+                            : tr("At %@, your watch picked up %@ of 3 signs", time(score.date), "\(count)"),
                         theme: theme
                     )
                     .padding(.bottom, 12)
@@ -35,16 +35,16 @@ struct WhyView: View {
                         if fact.id > 0 { RowLine(theme: theme) }
                         Finding(title: fact.title, detail: fact.detail, theme: theme)
                     }
-                    SmallPrint(text: tr("Coffee, exercise or a short night can do the same. This is an estimate, not a medical check."), theme: theme)
+                    SmallPrint(text: tr("Coffee, exercise, or a short night can look the same. This is an estimate, not medical advice."), theme: theme)
                         .padding(.top, 12)
                         .padding(.bottom, 24)
                     MainButton(title: tr("Got it"), theme: theme) { router.back() }
-                    TextLink(title: tr("See the whole day"), theme: theme) { router.openDay(nil) }.padding(.top, 6)
+                    TextLink(title: tr("See my whole day"), theme: theme) { router.openDay(nil) }.padding(.top, 6)
                 }
             }
         } else {
             DetailPage(theme: .unsure) {
-                Headline(title: tr("Nothing measured yet"), theme: .unsure).padding(.top, 40)
+                Headline(title: tr("No readings yet"), theme: .unsure).padding(.top, 40)
             }
         }
     }
@@ -62,19 +62,19 @@ struct WhyView: View {
             let now = "\(Int(heartRate.rounded()))"
             facts.append(Fact(
                 id: 0,
-                title: z >= threshold ? tr("Your heart beats faster") : z <= -threshold ? tr("Your heart beats slower") : tr("Your heartbeat is as usual"),
-                detail: baseline.readingHRMedian.map { tr("%@ beats a minute, usually %@", now, "\(Int($0.rounded()))") }
-                    ?? tr("%@ beats a minute", now),
+                title: z >= threshold ? tr("Your heart is beating faster") : z <= -threshold ? tr("Your heart is beating slower") : tr("Your heart rate is as usual"),
+                detail: baseline.readingHRMedian.map { tr("%@ beats per minute, usually %@", now, "\(Int($0.rounded()))") }
+                    ?? tr("%@ beats per minute", now),
                 stands: z >= threshold
             ))
         }
 
-        let numbers = tr("The gaps vary by %@ ms now, usually %@ ms", "\(Int(score.hrvMs.rounded()))", "\(Int(baseline.hrvMedianMs.rounded()))")
+        let numbers = tr("Your HRV is %@ ms now, usually %@ ms", "\(Int(score.hrvMs.rounded()))", "\(Int(baseline.hrvMedianMs.rounded()))")
         facts.append(Fact(
             id: facts.count,
-            title: score.hrvZ <= -threshold ? tr("Your heartbeat is too even")
-                : score.hrvZ >= threshold ? tr("Your heartbeat is nicely varied") : tr("Your rhythm is as usual"),
-            detail: tr("Under stress, the gaps between heartbeats become more alike.") + "\n" + numbers,
+            title: score.hrvZ <= -threshold ? tr("Your HRV is down")
+                : score.hrvZ >= threshold ? tr("Your HRV is up, which is good") : tr("Your HRV is as usual"),
+            detail: tr("When you’re stressed, the time between heartbeats varies less.") + "\n" + numbers,
             stands: score.hrvZ <= -threshold
         ))
 
@@ -83,9 +83,9 @@ struct WhyView: View {
             let now = "\(Int(resting.rounded()))"
             facts.append(Fact(
                 id: facts.count,
-                title: z >= threshold ? tr("Fast even at rest") : z <= -threshold ? tr("Slow at rest, which is good") : tr("At rest, as usual"),
-                detail: baseline.restingHRMedian.map { tr("%@ beats a minute, usually %@", now, "\(Int($0.rounded()))") }
-                    ?? tr("%@ beats a minute", now),
+                title: z >= threshold ? tr("Your resting heart rate is up") : z <= -threshold ? tr("Your resting heart rate is nice and low") : tr("Your resting heart rate is as usual"),
+                detail: baseline.restingHRMedian.map { tr("%@ beats per minute, usually %@", now, "\(Int($0.rounded()))") }
+                    ?? tr("%@ beats per minute", now),
                 stands: z >= threshold
             ))
         }
@@ -150,38 +150,38 @@ struct DayView: View {
     private var todayHeadline: String {
         switch model.daySummary?.headline {
         case .calm: tr("A calm day so far")
-        case .mixed: tr("Ups and downs today")
-        case .tense: tr("A tense day so far")
-        case .rising: tr("Tenser as the day goes on")
-        case .peaked: tr("Tense earlier, easing a little now")
-        case .easing: tr("Slowly easing off")
-        case nil: tr("Nothing measured yet")
+        case .mixed: tr("Some ups and downs today")
+        case .tense: tr("A stressful day so far")
+        case .rising: tr("Your stress is building")
+        case .peaked: tr("Stressed earlier, a bit calmer now")
+        case .easing: tr("You’re winding down")
+        case nil: tr("No readings yet")
         }
     }
 
     private func headline(_ day: Date) -> String {
         let name = day.formatted(.dateTime.weekday(.wide).locale(L10n.locale))
         switch trends.patterns?.days.first(where: { $0.day == day })?.level {
-        case .low: return tr("%@ was relaxed", name)
-        case .moderate: return tr("%@ was a bit tense", name)
-        case .high: return tr("%@ was tense", name)
-        case nil: return tr("Nothing measured on %@", name)
+        case .low: return tr("%@ was calm", name)
+        case .moderate: return tr("%@ was a bit stressful", name)
+        case .high: return tr("%@ was stressful", name)
+        case nil: return tr("No readings on %@", name)
         }
     }
 
     private func detail(_ day: Date, isToday: Bool, scores: [StressScore]) -> String? {
-        if isToday { return tr("Measured %@ times while awake", "\(model.todayScores.count)") }
-        guard !scores.isEmpty else { return tr("Wear your watch while you are awake.") }
+        if isToday { return tr("Readings while awake: %@", "\(model.todayScores.count)") }
+        guard !scores.isEmpty else { return tr("Wear your watch while you’re awake.") }
         return dayPeakText(level: trends.patterns?.days.first { $0.day == day }?.level, peak: trends.patterns?.peak(on: day))
     }
 }
 
-/// "Tensest around 7 in the evening", for a day that is over or under way.
+/// "Most stressed around 7 PM", for a day that is over or under way.
 func dayPeakText(level: StressLevel?, peak: StressPatterns.HourCell?) -> String {
-    guard let peak else { return tr("Not measured while awake") }
-    if peak.level == .low { return tr("Relaxed all day") }
-    if level == .low { return tr("Mostly relaxed, less so around %@", hourName(peak.hour)) }
-    return tr("Tensest around %@", hourName(peak.hour))
+    guard let peak else { return tr("No readings while awake") }
+    if peak.level == .low { return tr("Calm all day") }
+    if level == .low { return tr("Mostly calm, peaked around %@", hourName(peak.hour)) }
+    return tr("Most stressed around %@", hourName(peak.hour))
 }
 
 /// The last seven days as small characters. A tap shows that day.
@@ -212,7 +212,7 @@ private struct DayPicker: View {
                 }
                 .buttonStyle(Press())
                 .accessibilityElement(children: .combine)
-                .accessibilityValue(item.level?.word ?? tr("Not measured"))
+                .accessibilityValue(item.level?.word ?? tr("No reading"))
                 .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
             }
         }
@@ -276,21 +276,21 @@ private struct DayFacts: View {
         }
         let breathing = Int((WellbeingLog.shared.breathingSeconds(on: day) / 60).rounded())
         if breathing > 0 {
-            facts.append(Fact(title: tr("Breathing with me"), value: tr("%@ min", "\(breathing)")))
+            facts.append(Fact(title: tr("Breathing exercises"), value: tr("%@ min", "\(breathing)")))
         }
         let numbers = heartNumbers
         if let hrv = numbers.hrv, let usual = numbers.usualHRV {
             facts.append(Fact(
                 title: tr("HRV"),
                 value: compare(hrv - usual, least: usual * 0.1, more: tr("higher than usual"), less: tr("lower than usual")),
-                detail: tr("%@ ms on average, usually %@. Higher is more relaxed.", "\(Int(hrv.rounded()))", "\(Int(usual.rounded()))")
+                detail: tr("%@ ms on average, usually %@. Higher is calmer.", "\(Int(hrv.rounded()))", "\(Int(usual.rounded()))")
             ))
         }
         if let resting = numbers.resting, let usual = numbers.usualResting {
             facts.append(Fact(
-                title: tr("Heartbeat at rest"),
+                title: tr("Resting heart rate"),
                 value: compare(resting - usual, least: 3, more: tr("faster than usual"), less: tr("slower than usual")),
-                detail: tr("%@ beats a minute, usually %@", "\(Int(resting.rounded()))", "\(Int(usual.rounded()))")
+                detail: tr("%@ beats per minute, usually %@", "\(Int(resting.rounded()))", "\(Int(usual.rounded()))")
             ))
         }
         return facts
@@ -355,13 +355,13 @@ private struct DayLine: View {
             if let picked {
                 HStack(spacing: 8) {
                     Buddy(mood: BuddyMood(picked.level)).frame(width: 32, height: 32)
-                    Text(tr("%@: %@", picked.date.formatted(.dateTime.hour().minute().locale(L10n.locale)), picked.level.headline))
+                    Text(tr("%@: %@", picked.date.formatted(.dateTime.hour().minute().locale(L10n.locale)), picked.level.phrase))
                         .font(.body.weight(.bold))
                         .foregroundStyle(theme.ink)
                 }
                 .accessibilityElement(children: .combine)
             }
-            SmallPrint(text: tr("Higher means tenser. Purple is when you slept. Tap a point to see it."), theme: theme)
+            SmallPrint(text: tr("Higher means more stressed. Purple is when you slept. Tap a dot for details."), theme: theme)
         }
         .onChange(of: touched) { _, date in
             guard let date else { return }
@@ -410,7 +410,7 @@ private struct DayLine: View {
             AxisMarks(position: .leading, values: [15, 55, 90]) { value in
                 AxisValueLabel {
                     let position = value.as(Int.self) ?? 0
-                    Text(position < 40 ? tr("Relaxed") : position < 70 ? tr("A bit tense") : tr("Tense"))
+                    Text(position < 40 ? tr("Calm") : position < 70 ? tr("A bit stressed") : tr("Stressed"))
                 }
             }
         }
@@ -418,7 +418,8 @@ private struct DayLine: View {
             AxisMarks(values: .stride(by: .hour, count: 6)) { value in
                 AxisValueLabel {
                     if let date = value.as(Date.self) {
-                        Text("\(Calendar.current.component(.hour, from: date)):00")
+                        let hour = Calendar.current.component(.hour, from: date)
+                        Text(L10n.isChinese ? "\(hour):00" : clockHour(hour))
                     }
                 }
             }

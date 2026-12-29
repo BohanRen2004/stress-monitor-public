@@ -13,7 +13,7 @@ final class HealthKitService: @unchecked Sendable { // HKHealthStore is thread-s
         case unavailable
 
         var errorDescription: String? {
-            tr("Health data is not available on this device.")
+            tr("This device has no health data.")
         }
     }
 

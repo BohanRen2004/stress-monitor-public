@@ -32,7 +32,7 @@ struct HRVPage: View {
                         RangeBar(value: milliseconds, range: range, isFresh: status.isFresh)
                             .padding(.horizontal, 4)
                             .padding(.bottom, 6)
-                        small(tr("Usually %@ to %@. Higher is more relaxed.", "\(range.lowerBound)", "\(range.upperBound)"))
+                        small(tr("Usually %@ to %@. Higher is calmer.", "\(range.lowerBound)", "\(range.upperBound)"))
                         if let measured = status.measured { small(tr("Measured %@", measured)) }
                     }
                     small(status.advice).padding(.top, 4)

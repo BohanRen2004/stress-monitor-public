@@ -68,10 +68,10 @@ struct TalkView: View {
     private var start: some View {
         VStack(spacing: 0) {
             Buddy(mood: mood, isLively: true).frame(width: 140, height: 140)
-            Headline(title: tr("What is wrong?"), detail: tr("Tell me, and I will look at how your body is doing"), theme: theme)
+            Headline(title: tr("What’s bothering you?"), detail: tr("Tell me, and I’ll check how your body is doing"), theme: theme)
                 .padding(.top, 8)
                 .padding(.bottom, 20)
-            let examples = [tr("I think I have a cold"), tr("Why is my heart so fast?"), tr("I am so stressed lately"), tr("I slept badly")]
+            let examples = [tr("I think I’m getting a cold"), tr("Why is my heart beating so fast?"), tr("I’ve been so stressed lately"), tr("I slept badly")]
             ForEach(Array(examples.enumerated()), id: \.offset) { index, example in
                 if index > 0 { RowLine(theme: theme) }
                 LinkRow(title: example, theme: theme) { Task { await send(example) } }
@@ -81,12 +81,12 @@ struct TalkView: View {
     }
 
     private var smallPrint: String {
-        let promise = tr("This chat is not saved and never leaves your iPhone.")
+        let promise = tr("This chat isn’t saved and never leaves your iPhone.")
         switch status {
-        case .ready: return tr("I am an AI. I can be wrong, and I am not a doctor.") + "\n" + promise
-        case .turnedOff: return tr("I give short, fixed answers. Turn on Apple Intelligence in the iPhone settings and I can really talk with you.") + "\n" + promise
-        case .notReady: return tr("My AI is not ready yet, so my answers are short and fixed for now.") + "\n" + promise
-        case .unsupported: return tr("On this iPhone I give short, fixed answers. I am not a doctor.") + "\n" + promise
+        case .ready: return tr("I’m an AI, not a doctor, and I can be wrong.") + "\n" + promise
+        case .turnedOff: return tr("For now, I can only give short preset answers. To really chat with me, turn on Apple Intelligence in Settings.") + "\n" + promise
+        case .notReady: return tr("My AI isn’t ready yet, so for now I can only give short preset answers.") + "\n" + promise
+        case .unsupported: return tr("On this iPhone, I can only give short preset answers. I’m not a doctor.") + "\n" + promise
         }
     }
 
@@ -101,7 +101,7 @@ struct TalkView: View {
             TextField(
                 "",
                 text: $draft,
-                prompt: Text(talk.turns.isEmpty ? tr("Where do you feel unwell?") : tr("Tell me more")).foregroundStyle(theme.sub),
+                prompt: Text(talk.turns.isEmpty ? tr("What feels wrong?") : tr("Tell me more")).foregroundStyle(theme.sub),
                 axis: .vertical
             )
             .lineLimit(1...4)
@@ -179,7 +179,7 @@ private struct TurnView: View {
             HStack(spacing: 12) {
                 Buddy(mood: mood, isLively: turn.answer == nil).frame(width: 60, height: 60)
                 if turn.answer == nil {
-                    Text(tr("Let me see…")).font(.body).foregroundStyle(theme.sub)
+                    Text(tr("Let me check…")).font(.body).foregroundStyle(theme.sub)
                 }
             }
             if let answer = turn.answer { reply(answer) }
@@ -218,14 +218,14 @@ private struct TurnView: View {
         case .sick:
             let day = Calendar.current.startOfDay(for: today.report?.journalDay ?? today.report?.today?.day ?? .now)
             let isNoted = WellbeingLog.shared.tags(on: day).contains(.feelingSick)
-            MainButton(title: isNoted ? tr("Noted, tap to undo") : tr("Note that I am unwell today"), theme: theme) {
+            MainButton(title: isNoted ? tr("Logged. Tap to undo") : tr("Log that I feel sick today"), theme: theme) {
                 Haptics.success()
                 withAnimation(.snappy) { WellbeingLog.shared.toggle(.feelingSick, on: day) }
             }
         case .heart, .stress:
             MainButton(title: tr("Breathe for 1 minute"), theme: theme) { router.open(.breathe) }
         case .sleep:
-            MainButton(title: tr("See my last sleep"), theme: theme) { router.open(.sleep) }
+            MainButton(title: tr("See how I slept"), theme: theme) { router.open(.sleep) }
         case .other:
             EmptyView()
         }
@@ -236,11 +236,11 @@ private extension BodyFact {
     var title: String {
         switch kind {
         case .stress: tr("Stress now")
-        case .heartRate: tr("Heartbeat")
-        case .restingHeartRate: tr("Heartbeat at rest")
-        case .sleepingHeartRate: tr("Heartbeat while asleep")
+        case .heartRate: tr("Heart rate now")
+        case .restingHeartRate: tr("Resting heart rate")
+        case .sleepingHeartRate: tr("Sleeping heart rate")
         case .wristTemperature: tr("Wrist temperature")
-        case .respiratoryRate: tr("Breaths a minute")
+        case .respiratoryRate: tr("Breathing rate")
         case .oxygenSaturation: tr("Blood oxygen")
         case .sleep: tr("Last sleep")
         }
@@ -252,8 +252,8 @@ private extension BodyFact {
             return StressLevel(score: Int(value)).word
         case .heartRate, .restingHeartRate, .sleepingHeartRate:
             let beats = "\(Int(value.rounded()))"
-            guard let usual else { return tr("%@ beats a minute", beats) }
-            return tr("%@ beats, usually %@", beats, "\(Int(usual.rounded()))")
+            guard let usual else { return tr("%@ beats per minute", beats) }
+            return tr("%@ bpm, usually %@", beats, "\(Int(usual.rounded()))")
         case .wristTemperature:
             // As a change, like in the Health app: the value itself depends on the room.
             guard let usual, change != .usual else { return tr("As usual") }
@@ -290,26 +290,26 @@ private struct HelpView: View {
                 switch sign {
                 case .medical:
                     Headline(title: tr("Get help now"),
-                             detail: tr("What you describe can be dangerous. Do not wait, and do not go by my readings."), theme: theme)
+                             detail: tr("This could be an emergency. Don’t wait, and don’t rely on my readings."), theme: theme)
                         .padding(.top, 12)
                         .padding(.bottom, 32)
                     MainButton(title: tr("Call %@", emergency), theme: theme) { call(emergency) }
                 case .selfHarm:
-                    Headline(title: tr("You do not have to carry this alone"),
-                             detail: tr("Please talk to a real person now: someone close to you, or someone on the phone who listens."), theme: theme)
+                    Headline(title: tr("You don’t have to go through this alone"),
+                             detail: tr("Please talk to a real person right now: someone you trust, or someone on the phone who will listen."), theme: theme)
                         .padding(.top, 12)
                         .padding(.bottom, 32)
                     if let line = HelpNumbers.crisisLine(region: region) {
-                        MainButton(title: tr("Call %@, someone listens", line), theme: theme) { call(line) }
+                        MainButton(title: tr("Call %@ to talk to someone", line), theme: theme) { call(line) }
                         TextLink(title: tr("In danger right now? Call %@", emergency), theme: theme) { call(emergency) }
                             .padding(.top, 10)
                     } else {
                         MainButton(title: tr("Call %@", emergency), theme: theme) { call(emergency) }
                     }
                 }
-                SmallPrint(text: tr("Somewhere else right now? Call the local emergency number."), theme: theme)
+                SmallPrint(text: tr("In another country? Call the local emergency number."), theme: theme)
                     .padding(.top, 18)
-                TextLink(title: sign == .medical ? tr("I am fine, I put it wrong") : tr("Back to the chat"), theme: theme, action: back)
+                TextLink(title: sign == .medical ? tr("That’s not what I meant. I’m OK") : tr("Back to the chat"), theme: theme, action: back)
                     .padding(.top, 18)
             }
         }

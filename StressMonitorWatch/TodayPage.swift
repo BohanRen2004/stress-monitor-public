@@ -18,8 +18,8 @@ struct TodayPage: View {
                     .buttonStyle(.plain)
                     button(tr("How do you feel?"), value: lastFeeling) { router.sheet = .mood }
                     button(tr("Breathe with me"), value: breathed) { router.sheet = .breathe }
-                    button(tr("Today's stress"), value: stress) { router.path.append(.detail) }
-                    WatchRow(title: tr("Slept"), value: model.lastNight.map { formatDuration($0.asleep) } ?? tr("Not measured"))
+                    button(tr("Today’s stress"), value: stress) { router.path.append(.detail) }
+                    WatchRow(title: tr("Slept"), value: model.lastNight.map { formatDuration($0.asleep) } ?? tr("No reading"))
                     WatchRow(title: tr("Steps"), value: model.stepsToday.map { Int($0.rounded()).formatted() } ?? "--").id("activity")
                     WatchRow(title: tr("Daylight"), value: model.daylightMinutesToday.map { tr("%@ min", "\(Int($0.rounded()))") } ?? "--")
                     AlertsToggle()
@@ -51,7 +51,7 @@ struct TodayPage: View {
     }
 
     private var lastFeeling: String {
-        WellbeingLog.shared.moodEntries(on: now).last?.mood.title ?? tr("Tap to note it")
+        WellbeingLog.shared.moodEntries(on: now).last?.mood.title ?? tr("Tap to log it")
     }
 
     private var breathed: String {
@@ -59,7 +59,7 @@ struct TodayPage: View {
     }
 
     private var stress: String {
-        guard let score = model.analysis?.current else { return tr("Not measured") }
+        guard let score = model.analysis?.current else { return tr("No reading") }
         return model.freshness(at: now) == .fresh ? score.level.headline : timeAgo(score.date, now: now)
     }
 }
@@ -109,12 +109,12 @@ private struct AlertsToggle: View {
                 get: { alerts.isEnabled },
                 set: { enabled in Task { await alerts.setEnabled(enabled) } }
             )) {
-                Text(tr("High-stress alerts")).font(.body.weight(.bold))
+                Text(tr("Stress alerts")).font(.body.weight(.bold))
             }
             .tint(Palette.fixed(0xF4683F))
             Text(alerts.isBlocked
-                 ? tr("Notifications are off for Phewy. Turn them on in the Watch app on iPhone.")
-                 : tr("A tap on the wrist when you get tense, then about every 30 minutes while it lasts. After 3 in a row I stay quiet for up to 2 hours. Put me on your watch face and I can tell you sooner."))
+                 ? tr("Notifications are off for Phewy. Turn them on in the Watch app on your iPhone.")
+                 : tr("I’ll tap your wrist when you get stressed, then about every 30 minutes while it lasts. After 3 in a row, I’ll stay quiet for up to 2 hours. Add me to your watch face and I can tell you sooner."))
                 .font(.caption2)
                 .foregroundStyle(alerts.isBlocked ? Palette.fair : Color.secondary)
         }

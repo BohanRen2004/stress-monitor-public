@@ -19,17 +19,17 @@ struct StressDetailView: View {
                             HRVTrend(now: now)
                             Text(model.usesPhoneBaseline
                                  ? tr("Compared with your last 30 days.")
-                                 : tr("Compared with what this watch knows. Open the app on your iPhone for a better comparison."))
+                                 : tr("Compared only with the data on this watch. Open the iPhone app for a better comparison."))
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
-                            Text(tr("An estimate, not a medical check."))
+                            Text(tr("An estimate, not medical advice."))
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
                         } else {
                             Buddy(mood: .unsure).frame(width: 90, height: 90)
-                            Text(tr("Nothing measured yet")).font(.headline)
+                            Text(tr("No readings yet")).font(.headline)
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -53,13 +53,13 @@ struct StressDetailView: View {
         return VStack(spacing: 0) {
             Buddy(mood: isFresh ? BuddyMood(score.level) : .unsure).frame(width: 80, height: 80)
             Text(score.level.headline).font(.system(size: 22, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.6)
-            Text(tr("%@ of 100, %@", "\(score.value)", timeAgo(score.date, now: now))).font(.footnote).foregroundStyle(.secondary)
+            Text(tr("%@ out of 100, %@", "\(score.value)", timeAgo(score.date, now: now))).font(.footnote).foregroundStyle(.secondary)
                 .padding(.bottom, 4)
             if let heartRate = score.heartRate {
-                WatchRow(title: tr("Heartbeats a minute"), value: pair(heartRate, baseline.readingHRMedian))
+                WatchRow(title: tr("Heart rate (bpm)"), value: pair(heartRate, baseline.readingHRMedian))
             }
             if let latest = model.latestHeartRate {
-                WatchRow(title: tr("Latest heartbeat"), value: tr("%@ a minute, %@", "\(Int(latest.bpm.rounded()))", timeAgo(latest.date, now: now)))
+                WatchRow(title: tr("Latest heart rate"), value: tr("%@ bpm, %@", "\(Int(latest.bpm.rounded()))", timeAgo(latest.date, now: now)))
             }
         }
     }
@@ -85,9 +85,9 @@ private struct TrendChart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(tr("Higher means tenser")).font(.caption2).foregroundStyle(.secondary)
+            Text(tr("Higher means more stressed")).font(.caption2).foregroundStyle(.secondary)
             if scores.count < 2 {
-                Text(tr("The trend appears after two readings today."))
+                Text(tr("Your chart starts after two readings today."))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             } else {
@@ -162,9 +162,9 @@ private struct HRVTrend: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(tr("Gaps between heartbeats (HRV)")).font(.body.weight(.bold))
+            Text(tr("HRV (heart rate variability)")).font(.body.weight(.bold))
             if readings.count < 2 {
-                Text(tr("The trend appears after two readings today."))
+                Text(tr("Your chart starts after two readings today."))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             } else {

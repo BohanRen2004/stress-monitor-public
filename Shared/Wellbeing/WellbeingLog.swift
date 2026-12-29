@@ -20,13 +20,13 @@ extension JournalTag {
     var title: String {
         switch self {
         case .alcohol: tr("Alcohol")
-        case .lateCaffeine: tr("Caffeine after 2 PM")
-        case .lateMeal: tr("Late meal")
-        case .screensInBed: tr("Screens in bed")
+        case .lateCaffeine: tr("Coffee after 2 PM")
+        case .lateMeal: tr("Late dinner")
+        case .screensInBed: tr("Phone in bed")
         case .lateWorkout: tr("Late workout")
         case .stressfulDay: tr("Stressful day")
         case .travel: tr("Travel")
-        case .feelingSick: tr("Feeling sick")
+        case .feelingSick: tr("Felt sick")
         }
     }
 

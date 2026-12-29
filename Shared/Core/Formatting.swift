@@ -13,3 +13,10 @@ func timeAgo(_ date: Date, now: Date) -> String {
     if minutes < 60 { return tr("%@ min ago", "\(minutes)") }
     return tr("%@ h ago", "\(minutes / 60)")
 }
+
+/// An hour of the day: "9 AM" in English, "9 点" in Chinese. 0 and 24 are "12 AM".
+func clockHour(_ hour: Int) -> String {
+    if L10n.isChinese { return tr("%@:00", "\(hour)") }
+    let hour = hour % 24
+    return "\(hour % 12 == 0 ? 12 : hour % 12) \(hour < 12 ? "AM" : "PM")"
+}

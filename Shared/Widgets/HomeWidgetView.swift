@@ -72,7 +72,7 @@ struct HomeWidgetView: View {
     }
 
     private func title(_ state: String?, size: CGFloat) -> some View {
-        Text(state ?? tr("Not measured"))
+        Text(state ?? tr("No reading"))
             .font(.system(size: size, weight: .heavy))
             .foregroundStyle(theme.ink)
             .lineLimit(1)

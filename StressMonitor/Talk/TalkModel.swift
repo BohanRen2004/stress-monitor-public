@@ -117,20 +117,20 @@ final class TalkModel {
 
     private static func headline(_ verdict: BodyFacts.Verdict) -> String {
         switch verdict {
-        case .noData: tr("I have no readings to compare yet")
-        case .asUsual: tr("Your body looks about as usual")
-        case .oneThing: tr("One thing is different from usual")
+        case .noData: tr("I don’t have readings to compare yet")
+        case .asUsual: tr("Your body looks about the same as usual")
+        case .oneThing: tr("One thing is different than usual")
         case .strained: tr("Your body is working harder than usual")
         }
     }
 
     private static func fixedAnswer(_ topic: TalkTopic) -> String {
         switch topic {
-        case .sick: tr("No exercise today. Drink plenty of water and go to bed early. I cannot measure a fever, so please use a thermometer.")
-        case .heart: tr("Exercise, coffee, nerves or a short night all make the heart beat faster. Sit down for a few minutes, then look again.")
-        case .sleep: tr("Take it easy today, skip coffee in the afternoon and go to bed early tonight.")
-        case .stress: tr("Put down what you are doing and breathe slowly with me for a minute. If one thing can wait today, let it wait.")
-        case .other: tr("I did not quite get that. Tell me where you feel unwell, or how you slept.")
+        case .sick: tr("Skip exercise today, drink plenty of water, and go to bed early. I can’t check for a fever, so please use a thermometer.")
+        case .heart: tr("Exercise, coffee, nerves, or a short night can all speed up your heart. Sit down for a few minutes, then check again.")
+        case .sleep: tr("Take it easy today, skip the afternoon coffee, and go to bed early tonight.")
+        case .stress: tr("Put down what you’re doing and breathe slowly with me for a minute. If something can wait today, let it wait.")
+        case .other: tr("I didn’t quite get that. Tell me what feels wrong, or how you slept.")
         }
     }
 
@@ -138,12 +138,12 @@ final class TalkModel {
     private static func care(_ topic: TalkTopic, verdict: BodyFacts.Verdict) -> String? {
         switch topic {
         case .sick:
-            let doctor = tr("If a high fever does not go down, or you feel worse and worse, see a doctor.")
+            let doctor = tr("If a high fever doesn’t come down, or you keep feeling worse, see a doctor.")
             guard verdict == .asUsual || verdict == .noData else { return doctor }
-            return tr("Trust how you feel more than my numbers.") + " " + doctor
-        case .heart: return tr("If it stays fast while you rest, or you feel dizzy, see a doctor.")
-        case .sleep: return tr("If you sleep badly for weeks, see a doctor.")
-        case .stress: return tr("If it stays like this for many days, talk to someone you trust or see a doctor.")
+            return tr("Trust how you feel over my numbers.") + " " + doctor
+        case .heart: return tr("If it stays fast while you’re resting, or you feel dizzy, see a doctor.")
+        case .sleep: return tr("If you keep sleeping badly for weeks, see a doctor.")
+        case .stress: return tr("If this goes on for days, talk to someone you trust or see a doctor.")
         case .other: return nil
         }
     }

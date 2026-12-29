@@ -275,9 +275,9 @@ extension StressLevel {
     /// The state in one word, under a small character.
     var word: String {
         switch self {
-        case .low: tr("Relaxed")
-        case .moderate: tr("A bit tense")
-        case .high: tr("Tense")
+        case .low: tr("Calm")
+        case .moderate: tr("A bit stressed")
+        case .high: tr("Stressed")
         }
     }
 

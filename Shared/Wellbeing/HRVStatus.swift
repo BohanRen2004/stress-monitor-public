@@ -43,8 +43,8 @@ struct HRVStatus {
         case .fresh(.usual): tr("as usual")
         case .fresh(.higher): tr("higher than usual")
         case .stale: date.map { timeAgo($0, now: now) } ?? ""
-        case .missing: tr("Not measured today")
-        case .learning(let days): tr("%@ more days to go", "\(days)")
+        case .missing: tr("No reading yet today")
+        case .learning(let days): tr("Days left: %@", "\(days)")
         }
     }
 
@@ -53,7 +53,7 @@ struct HRVStatus {
         case .fresh(.lower): tr("HRV is lower than usual")
         case .fresh(.usual): tr("HRV is as usual")
         case .fresh(.higher): tr("HRV is higher than usual")
-        case .stale: tr("No new HRV for a while")
+        case .stale: tr("No new HRV reading for a while")
         case .missing: tr("No HRV yet today")
         case .learning: tr("Still learning your HRV")
         }
@@ -61,11 +61,11 @@ struct HRVStatus {
 
     var advice: String {
         switch state {
-        case .fresh(.lower): tr("The latest one is low. Take a break, then look again.")
-        case .fresh(.usual): tr("Nothing out of the ordinary.")
-        case .fresh(.higher): tr("Your body is more relaxed than usual.")
-        case .stale, .missing: tr("Wear your watch and sit still for a while. It measures by itself.")
-        case .learning(let days): tr("Wear your watch for %@ more days, and I will know what is usual for you.", "\(days)")
+        case .fresh(.lower): tr("Your latest reading is low. Take a break, then check again.")
+        case .fresh(.usual): tr("Nothing you need to do.")
+        case .fresh(.higher): tr("Your body is calmer than usual.")
+        case .stale, .missing: tr("Wear your watch and sit still for a while. It takes readings on its own.")
+        case .learning(let days): tr("Keep wearing your watch and I’ll learn what’s usual for you. Days left: %@.", "\(days)")
         }
     }
 
