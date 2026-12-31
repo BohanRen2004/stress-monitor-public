@@ -6,6 +6,10 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Mac for the main job. Try macos-26 when no macos-15 is free"
+        default: macos-15
 
 # A newer push to the same pull request cancels the older run, which nobody
 # needs any more. Runs on main and manual runs are never cancelled.
@@ -15,7 +19,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
