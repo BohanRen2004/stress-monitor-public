@@ -25,6 +25,9 @@ final class WatchModel {
     private(set) var todayHRV: [HRVSample] = []
     /// The main sleep that ended today, for the sleep card.
     private(set) var lastNight: SleepNight?
+    /// Recovery and how hard to go today, worked out on the Watch from last
+    /// night's readings and what the iPhone sent about the weeks before.
+    private(set) var report: DailyReport?
     private(set) var stepsToday: Double?
     private(set) var daylightMinutesToday: Double?
     /// When the Watch last finished reading Health data.
@@ -144,7 +147,8 @@ final class WatchModel {
             // Starts at least 30 h before midnight (6 PM the day before
             // yesterday) so the sleep card sees all of yesterday's sleep too:
             // a late sleeper is still living on it until today's.
-            let sleepStart = min(queryStart, startOfToday.addingTimeInterval(-30 * 3600))
+            // A week of nights, as far as the Watch has them, for the sleep debt.
+            let sleepStart = min(queryStart, startOfToday.addingTimeInterval(-8 * 24 * 3600))
             async let sleep = health.sleepSegments(from: sleepStart, to: now)
             async let steps = health.total(.stepCount, unit: .count(), from: startOfToday, to: now)
             async let daylight = health.total(.timeInDaylight, unit: .minute(), from: startOfToday, to: now)
@@ -175,6 +179,11 @@ final class WatchModel {
             stepsToday = try? await steps
             daylightMinutesToday = try? await daylight
             usesPhoneBaseline = phoneBaseline != nil
+            // Nobody sees it in the background, and it is worked out again as
+            // soon as the app is on screen.
+            if interactive {
+                report = try? await dailyReport(sleep: sleepSegments, history: history, stressBaseline: result.baseline, now: now)
+            }
             lastRefreshed = now
             isDemo = false
             demoClock = nil
@@ -185,6 +194,35 @@ final class WatchModel {
         } catch {
             phase = .failed(error.localizedDescription)
         }
+    }
+
+    /// Recovery, sleep and load as on the iPhone. Without the iPhone's history
+    /// (its app was never opened) the Watch compares with its own nights.
+    private func dailyReport(sleep: [SleepSegment], history own: [HRVSample], stressBaseline: Baseline?, now: Date) async throws -> DailyReport {
+        let startOfToday = calendar.startOfDay(for: now)
+        // Last night, or before today's sleep the one that ended yesterday.
+        let start = startOfToday.addingTimeInterval(-36 * 3600)
+        async let recentHRV = health.hrvSamples(from: start, to: now, withHeartRate: false)
+        async let restingHR = health.restingHRSamples(from: calendar.date(byAdding: .day, value: -30, to: startOfToday)!, to: now)
+        async let workouts = health.workouts(from: start, to: now)
+        async let heartRate = health.heartRatePerMinute(from: startOfToday.addingTimeInterval(-24 * 3600), to: now)
+
+        let past = SharedStore.recoveryHistory.flatMap { $0.isUsable(at: now) ? $0 : nil }
+        let resting = try await restingHR
+        let runs = try await workouts
+        let scorer = StressScorer()
+        let hrv = try await recentHRV.filter { !scorer.isAffectedByWorkout($0, workouts: runs) }
+        var overnight = past?.overnightBaseline
+        if past == nil {
+            let asleep = SleepAnalyzer.split(own, sessions: SleepAnalyzer.sleepSessions(sleep)).asleep
+            overnight = BaselineBuilder.buildOvernight(asleep: asleep, sleepSegments: sleep, restingHR: resting,
+                                                       endingBefore: startOfToday, calendar: calendar)
+        }
+        return DailyAnalyzer.report(
+            dayCount: 2, now: now, sleepSegments: sleep, hrv: hrv, heartRate: try await heartRate, restingHR: resting, workouts: runs,
+            baseline: stressBaseline, overnightBaseline: overnight,
+            maxHeartRate: past?.maxHeartRate ?? StrainCalculator.maxHeartRate(age: nil), history: past, calendar: calendar
+        )
     }
 
     /// The sleep you are living on, as the iPhone's Today tab shows it: the
@@ -214,7 +252,10 @@ final class WatchModel {
         lastRefreshed = now
         let startOfToday = calendar.startOfDay(for: now)
         todayHRV = demo.hrv.filter { $0.date >= startOfToday && $0.date <= now }
-        lastNight = Self.currentSleep(segments: demo.sleep, now: now, calendar: calendar)
+        let recovery = RecoveryDemo.make(now: now, calendar: calendar)
+        report = DailyAnalysis.make(now: now, sleep: recovery.sleep, heartRate: recovery.heartRate, hrv: recovery.hrv,
+                                    restingHR: recovery.restingHR, workouts: [], age: 28, calendar: calendar).report
+        lastNight = report?.today?.sleep
         stepsToday = 6_420
         daylightMinutesToday = 26
         WellbeingLog.shared.loadDemo(now: now)

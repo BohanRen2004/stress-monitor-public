@@ -96,8 +96,11 @@ jobs:
           shoot zh-day-earlier   -tab today -screen day -day 2 $zh
           shoot zh-body-activity-sun -tab body -screen activity -state noon $zh
           shoot zh-07-body       -tab body $zh
-          for screen in recovery hrv sleep activity heart bodyAge journal; do
+          for screen in plan recovery hrv sleep activity heart bodyAge journal; do
             shoot "zh-body-$screen" -tab body -screen $screen $zh
+          done
+          for state in push rest done; do
+            shoot "zh-plan-$state" -tab body -screen plan -state $state $zh
           done
           shoot zh-body-hrv-usual -tab body -screen hrv -state calm $zh
           shoot zh-body-hrv-stale -tab body -screen hrv -state stale $zh
@@ -116,6 +119,7 @@ jobs:
           shoot zh-dark-feel     -tab today -screen feel $zh
           shoot zh-dark-talk     -tab today -screen talk -say 我好像感冒了 $zh
           shoot zh-dark-trends   -tab trends $zh
+          shoot zh-dark-plan     -tab body -screen plan $zh
           shoot zh-dark-body     -tab body $zh
           shoot zh-dark-activity -tab body -screen activity -state noon $zh
           shoot zh-dark-impact   -tab trends -screen impact $zh
@@ -148,6 +152,7 @@ jobs:
           shoot en-02-feel       -tab today -screen feel
           shoot en-05-month      -tab trends -screen month
           shoot en-05-day-point  -tab today -screen day -scroll point
+          shoot en-06-plan       -tab body -screen plan
           shoot en-06-recovery   -tab body -screen recovery
           shoot en-06-hrv        -tab body -screen hrv
           shoot en-06-journal    -tab body -screen journal
@@ -158,6 +163,7 @@ jobs:
           shoot zh-large-today   -tab today $zh
           shoot zh-large-talk    -tab today -screen talk -say 我好像感冒了 $zh
           shoot zh-large-trends  -tab trends $zh
+          shoot zh-large-plan    -tab body -screen plan $zh
           shoot zh-large-body    -tab body $zh
           shoot zh-large-settings -tab settings $zh
           shoot zh-large-day     -tab today -screen day -day 2 $zh
@@ -190,6 +196,14 @@ jobs:
           zh='-AppleLanguages (zh-Hans)'
           shoot_watch 1-now
           shoot_watch zh-1-now       $zh
+          shoot_watch zh-1-recovery  -page recovery $zh
+          for state in push rest done; do
+            shoot_watch "zh-1-recovery-$state" -page recovery -state $state $zh
+          done
+          shoot_watch zh-1-plan      -sheet plan $zh
+          shoot_watch zh-9-measure   -sheet measure $zh
+          shoot_watch en-1-recovery  -page recovery
+          shoot_watch en-9-measure   -sheet measure
           shoot_watch zh-2-today     -page today $zh
           shoot_watch zh-3-today-end -page today -scroll activity $zh
           shoot_watch zh-4-detail    -sheet detail $zh

@@ -29,7 +29,6 @@ final class TodayViewModel {
 
     private let today = TodayHealthService()
     private let health = HealthKitService.shared
-    private let scorer = StressScorer()
     private let calendar = Calendar.current
     private var loading: Task<Void, Never>?
     private var loadedAt: Date?
@@ -79,7 +78,7 @@ final class TodayViewModel {
             let reportStart = calendar.date(byAdding: .day, value: -14, to: startOfToday)!
 
             async let sleep = health.sleepSegments(from: start, to: now)
-            async let heartRate = today.heartRateSamples(from: reportStart, to: now)
+            async let heartRate = health.heartRatePerMinute(from: reportStart, to: now)
             async let hrv = health.hrvSamples(from: start, to: now)
             async let restingHR = health.restingHRSamples(from: start, to: now)
             async let workouts = health.workouts(from: start, to: now)
@@ -123,7 +122,7 @@ final class TodayViewModel {
     #if DEBUG
     func loadDemo() {
         let now = DemoData.clock(calendar: calendar)
-        let demo = TodayDemo.make(now: now, calendar: calendar)
+        let demo = RecoveryDemo.make(now: now, calendar: calendar)
         isDemo = true
         apply(now: now, sleep: demo.sleep, heartRate: demo.heartRate, hrv: demo.hrv, restingHR: demo.restingHR,
               workouts: [], steps: 8_400, vo2Max: 44,
@@ -151,37 +150,16 @@ final class TodayViewModel {
         vitals: [VitalKind: [VitalPoint]]
     ) {
         self.activity = activity
-        let startOfToday = calendar.startOfDay(for: now)
-        let usableHRV = hrv.filter { !scorer.isAffectedByWorkout($0, workouts: workouts) }
-        // Two baselines, never mixed: readings taken awake for stress, whole
-        // nights of readings taken asleep for recovery.
-        let readings = SleepAnalyzer.split(usableHRV, sessions: SleepAnalyzer.sleepSessions(sleep))
-        let baseline = BaselineBuilder.build(hrv: readings.awake, restingHR: restingHR, endingBefore: startOfToday, calendar: calendar)
-        let overnightBaseline = BaselineBuilder.buildOvernight(
-            asleep: readings.asleep,
-            sleepSegments: sleep,
-            restingHR: restingHR,
-            endingBefore: startOfToday,
-            calendar: calendar
-        )
-
-        let report = DailyAnalyzer.report(
-            now: now,
-            sleepSegments: sleep,
-            hrv: usableHRV,
-            heartRate: heartRate,
-            restingHR: restingHR,
-            workouts: workouts,
-            baseline: baseline,
-            overnightBaseline: overnightBaseline,
-            maxHeartRate: StrainCalculator.maxHeartRate(age: profile.age),
-            calendar: calendar
-        )
+        let analysis = DailyAnalysis.make(now: now, sleep: sleep, heartRate: heartRate, hrv: hrv, restingHR: restingHR,
+                                          workouts: workouts, age: profile.age, calendar: calendar)
+        let report = analysis.report
         self.report = report
+        // With this the Watch works out each morning's recovery on its own.
+        if !isDemo { WatchSync.shared.send(analysis.history) }
 
         if let current = report.today?.sleep {
             var points = vitals
-            points[.hrv] = readings.asleep.map { VitalPoint(start: $0.date, end: $0.end, value: $0.sdnnMs) }
+            points[.hrv] = analysis.asleep.map { VitalPoint(start: $0.date, end: $0.end, value: $0.sdnnMs) }
             points[.heartRate] = (vitals[.heartRate] ?? []) + heartRate.map { VitalPoint(start: $0.date, value: $0.bpm) }
             sleepVitals = SleepVitalsAnalyzer.analyze(current: current, earlierNights: report.days.compactMap(\.sleep), points: points)
         } else {
@@ -195,7 +173,7 @@ final class TodayViewModel {
             bodyAge = BodyAgeEstimator.estimate(BodyAgeInputs(
                 age: age,
                 isFemale: profile.isFemale,
-                restingHR: (baseline ?? overnightBaseline)?.restingHRMedian,
+                restingHR: (analysis.baseline ?? analysis.overnightBaseline)?.restingHRMedian,
                 vo2Max: vo2Max,
                 averageDailySteps: steps,
                 averageSleepHours: nights.isEmpty ? nil : nights.map(\.asleep).reduce(0, +) / Double(nights.count) / 3600

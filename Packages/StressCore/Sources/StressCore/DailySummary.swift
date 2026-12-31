@@ -31,6 +31,13 @@ public struct DailyReport: Sendable, Equatable {
     /// Missed sleep over the last 7 nights.
     public let sleepDebt: TimeInterval
     public let readiness: ReadinessAdvice?
+    /// Mean load of the earlier days, see `DailyAnalyzer.usualLoad`.
+    public let usualLoad: Double?
+    /// How hard to go today. Nil without a recovery.
+    public let plan: DayPlan?
+    /// Enough nights are known to score one. Without a recovery it is then
+    /// only last night that is missing.
+    public let knowsYourNights: Bool
 }
 
 extension DailyReport {
@@ -49,6 +56,18 @@ public enum DailyAnalyzer {
     /// A sleep that ended longer ago than this no longer stands in for today's.
     public static let lastSleepLimit: TimeInterval = 20 * 3600
 
+    /// A day with less heart rate than this says nothing about how active it was.
+    static let minimumMinutesMeasured = 4 * 60.0
+    static let minimumLoadDays = 5
+
+    /// Mean load of the days before today, rest days included. Nil with fewer
+    /// than 5 days on which the Watch was worn.
+    static func usualLoad(earlier days: [DaySummary]) -> Double? {
+        let loads = days.filter { $0.strain.minutesMeasured >= minimumMinutesMeasured }.map(\.strain.trimp)
+        guard loads.count >= minimumLoadDays else { return nil }
+        return loads.reduce(0, +) / Double(loads.count)
+    }
+
     /// Builds summaries for the last `dayCount` days, ending today.
     ///
     /// Past days are scored against today's baselines, which is a
@@ -61,6 +80,8 @@ public enum DailyAnalyzer {
     ///   - overnightBaseline: From `BaselineBuilder.buildOvernight`. Without
     ///     it, or for a night with no readings taken asleep, recovery falls
     ///     back to a waking estimate against `baseline`.
+    ///   - history: On the Watch, what the iPhone knows about the last weeks.
+    ///     It replaces what would otherwise come from the readings passed in.
     public static func report(
         dayCount: Int = 14,
         now: Date,
@@ -72,18 +93,17 @@ public enum DailyAnalyzer {
         baseline: Baseline?,
         overnightBaseline: Baseline? = nil,
         maxHeartRate: Double,
+        history: RecoveryHistory? = nil,
         calendar: Calendar = .current
     ) -> DailyReport {
         let today = calendar.startOfDay(for: now)
         let days = (0..<dayCount).reversed().compactMap { calendar.date(byAdding: .day, value: -$0, to: today) }
 
-        func nights(last count: Int) -> [SleepNight] {
-            (0..<count).compactMap { offset in
-                calendar.date(byAdding: .day, value: -offset, to: today)
-                    .flatMap { SleepAnalyzer.night(endingOn: $0, segments: sleepSegments, calendar: calendar) }
-            }
+        func night(daysAgo offset: Int) -> SleepNight? {
+            calendar.date(byAdding: .day, value: -offset, to: today)
+                .flatMap { SleepAnalyzer.night(endingOn: $0, segments: sleepSegments, calendar: calendar) }
         }
-        let need = SleepAnalyzer.sleepNeed(recentNights: nights(last: 14))
+        let need = history?.sleepNeed ?? SleepAnalyzer.sleepNeed(recentNights: (0..<14).compactMap(night(daysAgo:)))
         let scorer = StressScorer()
         let sessions = SleepAnalyzer.sleepSessions(sleepSegments)
         let readings = SleepAnalyzer.split(hrv, sessions: sessions)
@@ -164,14 +184,32 @@ public enum DailyAnalyzer {
             }
         }
 
-        let debt = SleepAnalyzer.debt(nights: nights(last: 7), need: need)
+        let debt = (0..<7).reduce(0.0) { total, offset in
+            let day = calendar.date(byAdding: .day, value: -offset, to: today)
+            let asleep = night(daysAgo: offset)?.asleep ?? history?.nights.first { $0.day == day }?.asleep
+            return total + (asleep.map { max(0, need - $0) } ?? 0)
+        }
+        let usualLoad = history == nil ? Self.usualLoad(earlier: Array(summaries.dropLast())) : history?.usualLoad
+        let readiness = current?.recovery.map { ReadinessAdvice.make(recovery: $0, sleepDebt: debt, usualLoad: usualLoad) }
+
+        // A day of moving about runs from waking up, not from midnight.
+        let wake = current?.sleep?.end
+        var plan: DayPlan?
+        if let recovery = current?.recovery, let readiness {
+            let load = StrainCalculator.strain(samples: heartRate, from: wake ?? today, to: now, maxHeartRate: maxHeartRate).trimp
+            plan = DayPlan(recovery: recovery, advice: readiness, load: load,
+                           isLate: DayPlan.isLate(now: now, wake: wake, calendar: calendar))
+        }
 
         return DailyReport(
             days: summaries,
             today: current,
             todaySleepIsFromYesterday: sleepIsFromYesterday,
             sleepDebt: debt,
-            readiness: current?.recovery.map { ReadinessAdvice.make(recovery: $0, sleepDebt: debt) }
+            readiness: readiness,
+            usualLoad: usualLoad,
+            plan: plan,
+            knowsYourNights: overnightBaseline != nil
         )
     }
 }

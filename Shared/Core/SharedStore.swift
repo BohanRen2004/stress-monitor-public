@@ -11,6 +11,7 @@ enum AppGroup {
 
 enum SyncKey {
     static let baselineTransfer = "baselineTransfer"
+    static let recoveryHistory = "recoveryHistory"
     /// Watch to iPhone: whether the Watch sends high-stress alerts itself.
     static let watchSendsHighStress = "watchSendsHighStress"
 }
@@ -45,6 +46,12 @@ enum SharedStore {
     static var baselineTransfer: BaselineTransfer? {
         get { read(BaselineTransfer.self, key: baselineKey) }
         set { write(newValue, key: baselineKey) }
+    }
+
+    /// What the Watch needs from the iPhone for recovery.
+    static var recoveryHistory: RecoveryHistory? {
+        get { read(RecoveryHistory.self, key: SyncKey.recoveryHistory) }
+        set { write(newValue, key: SyncKey.recoveryHistory) }
     }
 
     private static func read<T: Decodable>(_ type: T.Type, key: String) -> T? {

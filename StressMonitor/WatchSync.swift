@@ -2,15 +2,16 @@ import Foundation
 import StressCore
 import WatchConnectivity
 
-/// Sends the iPhone's 30-day baseline to the Watch app, whose own Health
-/// store only keeps recent data. Uses the application context, so only the
-/// latest baseline is delivered and it arrives even if the Watch app is closed.
+/// Sends what the iPhone knows about the last weeks to the Watch app, whose own
+/// Health store only keeps recent data: the 30-day stress baseline and the
+/// history recovery needs. Uses the application context, so only the latest of
+/// each is delivered and it arrives even if the Watch app is closed.
 final class WatchSync: NSObject, WCSessionDelegate, @unchecked Sendable {
     static let shared = WatchSync()
 
     /// Not yet delivered: the session was still activating or the Watch app
     /// was not installed. Only touched on the main queue.
-    private var pending: BaselineTransfer?
+    private var pending: [String: Data] = [:]
 
     override private init() {
         super.init()
@@ -22,25 +23,26 @@ final class WatchSync: NSObject, WCSessionDelegate, @unchecked Sendable {
         WCSession.default.activate()
     }
 
-    func send(_ transfer: BaselineTransfer) {
-        guard WCSession.isSupported() else { return }
+    @MainActor
+    func send(_ transfer: BaselineTransfer) { send(transfer, key: SyncKey.baselineTransfer) }
+    @MainActor
+    func send(_ history: RecoveryHistory) { send(history, key: SyncKey.recoveryHistory) }
+
+    @MainActor
+    private func send(_ value: some Encodable, key: String) {
+        guard WCSession.isSupported(), let data = try? JSONEncoder().encode(value) else { return }
+        pending[key] = data
+        deliver()
+    }
+
+    /// Call on the main queue. What cannot go out now is sent once the session
+    /// is active and the Watch app installed (sessionWatchStateDidChange).
+    private func deliver() {
         let session = WCSession.default
-        guard session.activationState == .activated else {
-            pending = transfer
-            return
-        }
-        guard session.isPaired, session.isWatchAppInstalled else {
-            // Sent as soon as the Watch app is installed (sessionWatchStateDidChange).
-            pending = transfer
-            return
-        }
-        guard let data = try? JSONEncoder().encode(transfer) else { return }
-        do {
-            try session.updateApplicationContext([SyncKey.baselineTransfer: data])
-            pending = nil
-        } catch {
-            pending = transfer
-        }
+        guard !pending.isEmpty, session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else { return }
+        // A context replaces the one before it, so the other half goes along again.
+        let context = session.applicationContext.merging(pending) { _, new in new }
+        if (try? session.updateApplicationContext(context)) != nil { pending = [:] }
     }
 
     /// The Watch sends high-stress alerts itself. False again once the Watch
@@ -61,20 +63,13 @@ final class WatchSync: NSObject, WCSessionDelegate, @unchecked Sendable {
     }
 
     func sessionWatchStateDidChange(_ session: WCSession) {
-        DispatchQueue.main.async {
-            guard let pending = self.pending else { return }
-            self.send(pending)
-        }
+        DispatchQueue.main.async { self.deliver() }
     }
 
     func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
         // Pick up a setting that arrived while the app was not running.
         if state == .activated { storeAlertSetting(session.receivedApplicationContext) }
-        DispatchQueue.main.async {
-            guard state == .activated, let pending = self.pending else { return }
-            self.pending = nil
-            self.send(pending)
-        }
+        DispatchQueue.main.async { self.deliver() }
     }
 
     /// A diagnostics log sent from the Watch's hidden developer screen. The

@@ -91,7 +91,7 @@ final class RecoveryTests: XCTestCase {
         XCTAssertEqual(ReadinessAdvice.make(recovery: green, sleepDebt: 0).level, .push)
         XCTAssertEqual(ReadinessAdvice.make(recovery: green, sleepDebt: 3 * 3600).level, .moderate)
         let red = RecoveryCalculator.score(nightlyHRVMs: 25, restingHR: 70, sleepPerformance: 0.5, baseline: baseline())
-        XCTAssertEqual(ReadinessAdvice.make(recovery: red, sleepDebt: 0).targetStrain, 0...10)
+        XCTAssertEqual(ReadinessAdvice.make(recovery: red, sleepDebt: 0).targetLoad, 0...27)
     }
 
     // MARK: Strain

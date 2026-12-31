@@ -45,9 +45,9 @@ struct BodyView: View {
 
     private func activityAnswer(_ report: DailyReport, today: DaySummary) -> String {
         let now = stress.demoClock ?? .now
-        let strain = today.strain.value
-        let target = report.readiness?.targetStrain
-        switch activityAdvice(ActivityStanding.make(days: model.activity, today: now), strain: strain, target: target, now: now) {
+        let strain = report.plan?.strain ?? today.strain.value
+        let target = report.plan?.targetStrain
+        switch activityAdvice(ActivityStanding.make(days: model.activity, today: now), plan: report.plan, now: now) {
         case .enough: return tr("plenty for today")
         case .daylight: return tr("get some daylight")
         case .walk: return tr("take a walk")
@@ -61,9 +61,9 @@ struct BodyView: View {
         let theme: Theme = today.recovery == nil ? .unsure : .rested
         let side = min(186, max(120, size.height * 0.27))
         return VStack(spacing: 0) {
-            Headline(title: headline(today.recovery), size: 44, theme: theme)
+            Headline(title: today.recovery?.zone.headline ?? tr("I can’t tell how rested you are"), size: 44, theme: theme)
             HStack(spacing: 6) {
-                Text(advice(report))
+                Text(report.plan == nil ? missingNight(report) : tr("Compared with your other nights"))
                 if today.recovery != nil {
                     Button { router.open(.recovery) } label: {
                         Text(tr("Why?")).fontWeight(.bold).underline().foregroundStyle(theme.ink)
@@ -78,13 +78,17 @@ struct BodyView: View {
             .multilineTextAlignment(.center)
             .padding(.top, 6)
             Spacer(minLength: 4)
-            Buddy(mood: today.recovery == nil ? .unsure : .rested, face: face(today.recovery), isLively: true)
+            Buddy(mood: today.recovery == nil ? .unsure : .rested, face: today.recovery?.zone.face, isLively: true)
                 .frame(width: side, height: side)
             Spacer(minLength: 4)
             if let recovery = today.recovery {
                 EndsBar(fraction: Double(recovery.value) / 100, low: tr("Drained"), high: tr("Rested"),
                         tint: Palette.fixed(0x3F74E3), theme: theme)
                     .padding(.bottom, 4)
+            }
+            if let plan = report.plan {
+                LinkRow(title: tr("Today’s plan"), value: plan.headline, theme: theme) { router.open(.plan) }
+                RowLine(theme: theme)
             }
             HRVRow(theme: theme)
             RowLine(theme: theme)
@@ -101,52 +105,20 @@ struct BodyView: View {
         .frame(minHeight: size.height)
     }
 
-    private func headline(_ recovery: RecoveryScore?) -> String {
-        switch recovery?.zone {
-        case .green: tr("Well rested")
-        case .yellow: tr("Partly rested")
-        case .red: tr("Still recovering")
-        case nil: tr("I can’t tell how rested you are")
-        }
-    }
-
-    private func face(_ recovery: RecoveryScore?) -> BuddyMood? {
-        switch recovery?.zone {
-        case .yellow: .uneasy
-        case .red: .sad
-        default: nil
-        }
-    }
-
-    private func advice(_ report: DailyReport) -> String {
-        switch report.readiness?.level {
-        case .push: tr("You’re ready to push hard today.")
-        case .moderate: tr("You’re good for a normal workout.")
-        case .rest: tr("Take it easy today.")
-        case nil: tr("Wear your watch to bed for a week and I’ll tell you.")
-        }
-    }
-
     private var bodyAgeAnswer: String {
         guard let estimate = model.bodyAge else { return tr("still learning") }
         return bodyAgeDifference(estimate)
     }
 }
 
-func sleepAnswer(_ performance: Double) -> String {
-    switch performance {
-    case 0.9...: tr("Slept enough")
-    case 0.75..<0.9: tr("Slept a bit too little")
-    default: tr("Slept too little")
-    }
-}
-
 /// The one thing to do about activity now, for the row and for its screen, so
 /// the two never disagree.
-private func activityAdvice(_ standing: ActivityStanding, strain: Double, target: ClosedRange<Double>?, now: Date) -> ActivityStanding.Advice {
+private func activityAdvice(_ standing: ActivityStanding, plan: DayPlan?, now: Date) -> ActivityStanding.Advice {
     // Screenshots pretend it is late afternoon, too late for sun.
     let hour = DemoLaunch.isEnabled && DemoLaunch.state == "noon" ? 12 : Calendar.current.component(.hour, from: now)
-    return standing.advice(hour: hour, isStrainAboveTarget: target.map { strain > $0.upperBound } ?? false)
+    let advice = standing.advice(hour: hour, isStrainAboveTarget: plan?.status == .tooMuch)
+    // Few steps, but the work is done some other way: today's plan says so too.
+    return advice == .walk && plan?.status == .enough ? .fine : advice
 }
 
 func bodyAgeDifference(_ estimate: BodyAgeEstimate) -> String {
@@ -471,10 +443,10 @@ struct ActivityView: View {
         let now = stress.demoClock ?? .now
         DetailPage(theme: theme) {
             if let report = model.report, let today = report.today {
-                let target = report.readiness?.targetStrain
-                let strain = today.strain.value
+                let target = report.plan?.targetStrain
+                let strain = report.plan?.strain ?? today.strain.value
                 let standing = ActivityStanding.make(days: model.activity, today: now)
-                let advice = activityAdvice(standing, strain: strain, target: target, now: now)
+                let advice = activityAdvice(standing, plan: report.plan, now: now)
                 VStack(spacing: 0) {
                     Headline(title: headline(advice, strain: strain, target: target),
                              detail: detail(advice, standing: standing, strain: strain, target: target), theme: theme)

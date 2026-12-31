@@ -8,6 +8,7 @@ enum HealthStore {
 }
 
 /// Thin async wrapper around HealthKit. Read-only: the app never writes data.
+/// ("Measure now" on the Watch runs a workout session, which it discards.)
 final class HealthKitService: @unchecked Sendable { // HKHealthStore is thread-safe; `observer` is guarded by `lock`
     enum ServiceError: LocalizedError {
         case unavailable
@@ -129,6 +130,25 @@ final class HealthKitService: @unchecked Sendable { // HKHealthStore is thread-s
     func latestHeartRate(since start: Date) async throws -> (date: Date, bpm: Double)? {
         let samples = try await quantitySamples(heartRateType, from: start, to: .now, newestFirst: true, limit: 1)
         return samples.first.map { ($0.startDate, $0.quantity.doubleValue(for: Self.bpm)) }
+    }
+
+    /// Heart rate averaged per minute. During a workout, and all day on newer
+    /// watches, there is a reading every few seconds: two weeks of those are
+    /// hundreds of thousands, and the load needs no finer than a minute.
+    func heartRatePerMinute(from start: Date, to end: Date) async throws -> [HeartRateSample] {
+        let descriptor = HKStatisticsCollectionQueryDescriptor(
+            predicate: .quantitySample(type: heartRateType, predicate: HKQuery.predicateForSamples(withStart: start, end: end)),
+            options: .discreteAverage,
+            anchorDate: start,
+            intervalComponents: DateComponents(minute: 1)
+        )
+        do {
+            return try await descriptor.result(for: store).statistics().compactMap { minute in
+                minute.averageQuantity().map { HeartRateSample(date: minute.startDate, bpm: $0.doubleValue(for: Self.bpm)) }
+            }
+        } catch let error as HKError where error.code == .errorNoData {
+            return []
+        }
     }
 
     func workouts(from start: Date, to end: Date) async throws -> [DateInterval] {

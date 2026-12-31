@@ -31,7 +31,8 @@ enum DemoLaunch {
     static var talkMessage: String? { isEnabled ? UserDefaults.standard.string(forKey: "say") : nil }
 
     /// Demo data in a special state: nodata (nothing in Health), stale (last
-    /// reading over 4 hours old), calm or moderate. `noon` makes the activity
+    /// reading over 4 hours old), calm or moderate. For recovery: push (well
+    /// rested), rest (still recovering) or done (already ran today). `noon` makes the activity
     /// screen think it is 12 o'clock.
     static var state: String? { UserDefaults.standard.string(forKey: "state") }
 
@@ -59,10 +60,10 @@ enum DemoLaunch {
         return days > 0 ? days : nil
     }
 
-    /// Watch: which page to open, now (the default) or today.
+    /// Watch: which page to open, now (the default), recovery or today.
     static var watchPage: String? { UserDefaults.standard.string(forKey: "page") }
 
-    /// Watch: a screen to open on top: detail, hrv, breathe or mood.
+    /// Watch: a screen to open on top: detail, hrv, plan, measure, breathe or mood.
     static var sheet: String? { UserDefaults.standard.string(forKey: "sheet") }
 
     /// Where to scroll to, in the Watch's second page (activity), its detail

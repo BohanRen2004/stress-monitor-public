@@ -5,13 +5,17 @@ import SwiftUI
 /// thing to do about it.
 struct TodayView: View {
     @Environment(StressViewModel.self) private var model
+    @Environment(TodayViewModel.self) private var recovery
     @Environment(AppRouter.self) private var router
 
     var body: some View {
         // Redraws every minute, so the age stays true while the app is open.
         TimelineView(.everyMinute) { context in
             let now = model.demoClock ?? context.date
-            RootPage(theme: theme(now: now), refresh: { await model.load() }) { size in
+            RootPage(theme: theme(now: now), showsPlan: true, refresh: {
+                await model.load()
+                await recovery.load()
+            }) { size in
                 content(size: size, now: now)
             }
         }

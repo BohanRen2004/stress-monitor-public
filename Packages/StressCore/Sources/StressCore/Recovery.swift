@@ -124,7 +124,11 @@ public enum RecoveryCalculator {
     }
 }
 
-/// What today's recovery suggests for training, as a target strain range.
+/// What today's recovery suggests for training, as a load to aim for.
+///
+/// The target follows what you are used to: a day that is light for a runner
+/// is a hard one for someone who mostly sits. It is a share of your usual
+/// daily load, rest days included.
 public struct ReadinessAdvice: Sendable, Equatable {
     public enum Level: String, Sendable {
         case push
@@ -133,9 +137,15 @@ public struct ReadinessAdvice: Sendable, Equatable {
     }
 
     public let level: Level
-    public let targetStrain: ClosedRange<Double>
+    /// TRIMP, see `DayPlan`.
+    public let targetLoad: ClosedRange<Double>
 
-    public static func make(recovery: RecoveryScore, sleepDebt: TimeInterval) -> ReadinessAdvice {
+    /// The usual load is kept between these. The floor is about 20 minutes of
+    /// moderate exercise a day, what health guidelines ask of everyone; it
+    /// also stands in until enough days are known.
+    static let usualLoadRange = 45.0...250.0
+
+    public static func make(recovery: RecoveryScore, sleepDebt: TimeInterval, usualLoad: Double? = nil) -> ReadinessAdvice {
         var level: Level = switch recovery.zone {
         case .green: .push
         case .yellow: .moderate
@@ -145,11 +155,12 @@ public struct ReadinessAdvice: Sendable, Equatable {
         if level == .push && sleepDebt > 2 * 3600 {
             level = .moderate
         }
-        let target: ClosedRange<Double> = switch level {
-        case .push: 14...18
-        case .moderate: 10...14
-        case .rest: 0...10
+        let usual = min(max(usualLoad ?? 0, usualLoadRange.lowerBound), usualLoadRange.upperBound)
+        let share: ClosedRange<Double> = switch level {
+        case .push: 1.2...2.2
+        case .moderate: 0.7...1.3
+        case .rest: 0...0.6
         }
-        return ReadinessAdvice(level: level, targetStrain: target)
+        return ReadinessAdvice(level: level, targetLoad: (share.lowerBound * usual)...(share.upperBound * usual))
     }
 }

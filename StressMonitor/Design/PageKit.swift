@@ -33,7 +33,7 @@ enum Screen: String, Hashable {
     // Trends
     case week, month, months, impact
     // Body
-    case recovery, hrv, sleep, activity, heart, bodyAge, journal
+    case plan, recovery, hrv, sleep, activity, heart, bodyAge, journal
 }
 
 /// Where the iPhone app is.
@@ -63,6 +63,8 @@ final class AppRouter {
 struct RootPage<Content: View>: View {
     @Environment(AppRouter.self) private var router
     let theme: Theme
+    /// Shows today's plan at the top left.
+    var showsPlan = false
     let refresh: () async -> Void
     /// Gets the room there is, so the character can shrink on a small iPhone.
     @ViewBuilder let content: (CGSize) -> Content
@@ -70,7 +72,8 @@ struct RootPage<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Spacer()
+                if showsPlan { PlanChip(theme: theme) }
+                Spacer(minLength: 4)
                 Button { router.showsSettings = true } label: {
                     Image(systemName: "gearshape")
                         .font(.system(size: 20, weight: .medium))
@@ -81,6 +84,7 @@ struct RootPage<Content: View>: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(tr("Settings"))
             }
+            .padding(.leading, 20)
             .padding(.trailing, 14)
 
             GeometryReader { proxy in

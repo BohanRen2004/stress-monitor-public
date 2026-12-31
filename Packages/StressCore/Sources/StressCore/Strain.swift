@@ -26,6 +26,9 @@ public struct StrainScore: Sendable, Equatable {
     public let trimp: Double
     /// Minutes in zones 1...5.
     public let minutesInZones: [Double]
+    /// Minutes with a heart rate at all. Few of them mean the Watch was off,
+    /// not that the day was quiet.
+    public var minutesMeasured: Double = 0
 }
 
 public enum StrainCalculator {
@@ -40,17 +43,24 @@ public enum StrainCalculator {
     public static func strain(samples: [HeartRateSample], from start: Date, to end: Date, maxHeartRate: Double) -> StrainScore {
         let sorted = samples.filter { $0.date >= start && $0.date < end }.sorted { $0.date < $1.date }
         var minutes = [Double](repeating: 0, count: 5)
+        var measured = 0.0
 
         for (index, sample) in sorted.enumerated() {
             let next = index + 1 < sorted.count ? sorted[index + 1].date : end
             let duration = min(next.timeIntervalSince(sample.date), maxGap)
-            guard duration > 0, let zone = zone(for: sample.bpm, maxHeartRate: maxHeartRate) else { continue }
+            guard duration > 0 else { continue }
+            measured += duration / 60
+            guard let zone = zone(for: sample.bpm, maxHeartRate: maxHeartRate) else { continue }
             minutes[zone - 1] += duration / 60
         }
 
         let trimp = minutes.enumerated().reduce(0) { $0 + $1.element * Double($1.offset + 1) }
-        let value = (21 * (1 - exp(-trimp / scale)) * 10).rounded() / 10
-        return StrainScore(value: value, trimp: trimp, minutesInZones: minutes)
+        return StrainScore(value: value(trimp: trimp), trimp: trimp, minutesInZones: minutes, minutesMeasured: measured)
+    }
+
+    /// TRIMP on the 0...21 scale, to one decimal.
+    static func value(trimp: Double) -> Double {
+        (21 * (1 - exp(-trimp / scale)) * 10).rounded() / 10
     }
 
     /// 1...5, or nil below 50 % of max heart rate.

@@ -33,7 +33,7 @@ final class PhoneNotifier {
             switch self {
             case .readings: tr("Every new reading")
             case .hourly: tr("Hourly summary")
-            case .sleep: tr("Sleep summary when you wake up")
+            case .sleep: tr("Recovery and today’s plan when you wake up")
             case .changes: tr("When stress goes up or down")
             case .dailyReview: tr("Daily recap before bed")
             }
@@ -91,6 +91,17 @@ final class PhoneNotifier {
         // Switching off and on again starts afresh the same way.
         saveLedger(NotificationLedger.startingAt(.now))
         startObserving()
+    }
+
+    /// Turns on the notification after waking. Someone who had none so far
+    /// asked for this one only, so the other kinds stay off.
+    func enableMorningOnly() async {
+        if !isEnabled {
+            for kind in Kind.allCases { defaults.set(kind == .sleep, forKey: kind.storageKey) }
+            await setEnabled(true)
+        } else {
+            defaults.set(true, forKey: Kind.sleep.storageKey)
+        }
     }
 
     /// Listens for new readings, for notifications and the widgets. Called at
@@ -249,7 +260,9 @@ final class PhoneNotifier {
         case let .eased(from, to, score):
             content = NotificationText.eased(from: from, to: to, score: score)
         case .sleep(let sleep):
-            content = NotificationText.sleep(sleep)
+            // The month of data behind recovery is only read once a day, here.
+            let report = try? await TodayHealthService().dailyAnalysis(now: now).report
+            content = NotificationText.sleep(sleep, plan: report?.plan)
         case let .dailyReview(wake, averageStress, sleep):
             let steps = try? await health.total(.stepCount, unit: .count(), from: wake, to: now)
             let exercise = try? await health.total(.appleExerciseTime, unit: .minute(), from: wake, to: now)
@@ -337,7 +350,14 @@ enum NotificationText {
         )
     }
 
-    static func sleep(_ sleep: SleepNote) -> UNMutableNotificationContent {
+    static func sleep(_ sleep: SleepNote, plan: DayPlan?) -> UNMutableNotificationContent {
+        if let plan {
+            return make(
+                title: tr("%@. %@", plan.recovery.zone.headline, plan.headline),
+                body: tr("You slept %@.", duration(sleep.asleep)) + "\n" + plan.nextStep,
+                thread: "sleep", level: .active
+            )
+        }
         let percent = "\(Int((sleep.performance * 100).rounded()))"
         let title: String
         let tip: String

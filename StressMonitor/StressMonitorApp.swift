@@ -110,6 +110,7 @@ struct StressMonitorApp: App {
                 case .month: MonthView()
                 case .months: MonthsView()
                 case .impact: ImpactView()
+                case .plan: PlanView()
                 case .recovery: RecoveryView()
                 case .hrv: HRVView()
                 case .sleep: SleepView()
@@ -143,6 +144,7 @@ struct StressMonitorApp: App {
             try? await Task.sleep(for: .seconds(120))
             guard !Task.isCancelled, UIApplication.shared.applicationState == .active else { continue }
             await model.refreshIfStale(olderThan: 4 * 60)
+            await today.refreshIfStale()
         }
     }
 
@@ -154,6 +156,8 @@ struct StressMonitorApp: App {
         #endif
         guard !DemoLaunch.seedsHealth else { return }
         await model.load()
+        // Today's plan is on the first screen, and the Watch waits for the history.
+        await today.load()
     }
 
     #if DEBUG

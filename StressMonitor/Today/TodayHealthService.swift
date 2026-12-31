@@ -13,7 +13,6 @@ final class TodayHealthService: @unchecked Sendable { // HKHealthStore is thread
     }
 
     private let store = HealthStore.shared
-    private let heartRateType = HKQuantityType(.heartRate)
     private let respiratoryType = HKQuantityType(.respiratoryRate)
     private let stepType = HKQuantityType(.stepCount)
     private let vo2MaxType = HKQuantityType(.vo2Max)
@@ -32,12 +31,6 @@ final class TodayHealthService: @unchecked Sendable { // HKHealthStore is thread
         // Sleep vitals.
         HKQuantityType(.oxygenSaturation), HKQuantityType(.appleSleepingWristTemperature),
     ]
-
-    func heartRateSamples(from start: Date, to end: Date) async throws -> [HeartRateSample] {
-        try await quantitySamples(heartRateType, from: start, to: end).map {
-            HeartRateSample(date: $0.startDate, bpm: $0.quantity.doubleValue(for: Self.bpm))
-        }
-    }
 
     /// Breathing rate, blood oxygen (in percent) or sleeping wrist temperature
     /// (°C) between `start` and `end`, for the sleep vitals card. HRV and
@@ -132,6 +125,22 @@ final class TodayHealthService: @unchecked Sendable { // HKHealthStore is thread
         )
         let unit = HKUnit(from: "ml/kg*min")
         return try await descriptor.result(for: store).first?.quantity.doubleValue(for: unit)
+    }
+
+    /// The day's report on its own, for the notification after waking.
+    func dailyAnalysis(now: Date, calendar: Calendar = .current) async throws -> DailyAnalysis {
+        let health = HealthKitService.shared
+        let startOfToday = calendar.startOfDay(for: now)
+        let start = calendar.date(byAdding: .day, value: -30, to: startOfToday)!
+        async let sleep = health.sleepSegments(from: start, to: now)
+        async let heartRate = health.heartRatePerMinute(from: calendar.date(byAdding: .day, value: -14, to: startOfToday)!, to: now)
+        async let hrv = health.hrvSamples(from: start, to: now, withHeartRate: false)
+        async let restingHR = health.restingHRSamples(from: start, to: now)
+        async let workouts = health.workouts(from: start, to: now)
+        return try await DailyAnalysis.make(
+            now: now, sleep: sleep, heartRate: heartRate, hrv: hrv, restingHR: restingHR, workouts: workouts,
+            age: profile(now: now).age, calendar: calendar
+        )
     }
 
     func profile(now: Date = .now) -> Profile {

@@ -1,4 +1,4 @@
 /* Simplified Chinese Info.plist strings */
 "CFBundleDisplayName" = "松松";
-"NSHealthShareUsageDescription" = "松松读取你的心率变异性、心率、静息心率、运动记录和睡眠，与你自己的基线比较来估算生理压力，并读取步数和日照时长用于今日概览。数据只保存在你的设备上。";
-"NSHealthUpdateUsageDescription" = "松松不会向“健康”写入任何数据。";
+"NSHealthShareUsageDescription" = "松松读取你的心率变异性、心率、静息心率、运动记录和睡眠，与你自己的基线比较来估算生理压力，显示你恢复得怎么样、今天适合多累，并读取步数和日照时长用于今日概览。数据只保存在你的设备上。";
+"NSHealthUpdateUsageDescription" = "你点“现在测一下”时，松松会打开一分钟运动模式，让手表一直测心率。不会保存运动记录。";

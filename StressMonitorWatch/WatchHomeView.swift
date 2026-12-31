@@ -5,24 +5,24 @@ import SwiftUI
 @MainActor
 @Observable
 final class WatchRouter {
-    enum Page: Hashable { case now, today }
-    enum Route: Hashable { case detail, hrv }
+    enum Page: String, Hashable { case now, recovery, today }
+    enum Route: Hashable { case detail, hrv, plan }
     enum Sheet: String, Identifiable {
-        case breathe, mood
+        case breathe, mood, measure
         var id: String { rawValue }
     }
 
-    /// Screenshot runs open the Today page with `-page today`. Set before the
+    /// Screenshot runs open another page with `-page recovery` or `-page today`. Set before the
     /// first frame: a vertical page view ignores a selection changed in `.task`.
-    var page: Page = DemoLaunch.isEnabled && DemoLaunch.watchPage == "today" ? .today : .now
+    var page: Page = DemoLaunch.isEnabled ? DemoLaunch.watchPage.flatMap(Page.init(rawValue:)) ?? .now : .now
     var path: [Route] = []
     var sheet: Sheet?
     /// Hidden developer diagnostics: long-press "Checked Health" for 2 s.
     var showsDiagnostics = DemoLaunch.opensDiagnostics
 }
 
-/// Two vertical pages, turned with the Digital Crown: "Now" is the character
-/// and one line, "Today" is a plain list (HRV, today's stress, how you feel,
+/// Three vertical pages, turned with the Digital Crown: "Now" is the character
+/// and one line, then recovery with how hard to go today, and "Today" is a plain list (HRV, today's stress, how you feel,
 /// breathing, sleep, steps, daylight).
 struct WatchHomeView: View {
     @Environment(WatchModel.self) private var model
@@ -35,6 +35,7 @@ struct WatchHomeView: View {
                 let now = model.demoClock ?? context.date
                 TabView(selection: $router.page) {
                     NowPage(now: now).tag(WatchRouter.Page.now)
+                    RecoveryPage().tag(WatchRouter.Page.recovery)
                     TodayPage(now: now).tag(WatchRouter.Page.today)
                 }
                 .tabViewStyle(.verticalPage)
@@ -43,6 +44,7 @@ struct WatchHomeView: View {
                 switch route {
                 case .detail: StressDetailView()
                 case .hrv: HRVPage()
+                case .plan: PlanDetailView()
                 }
             }
         }
@@ -51,6 +53,7 @@ struct WatchHomeView: View {
                 switch sheet {
                 case .breathe: BreathingView()
                 case .mood: MoodPicker()
+                case .measure: MeasureNowView()
                 }
             }
             // Without it the page underneath shines through in colour.
@@ -78,8 +81,10 @@ struct WatchHomeView: View {
         switch DemoLaunch.sheet {
         case "detail": router.path = [.detail]
         case "hrv": router.path = [.hrv]
+        case "plan": router.path = [.plan]
         case "breathe": router.sheet = .breathe
         case "mood": router.sheet = .mood
+        case "measure": router.sheet = .measure
         default: break
         }
     }
@@ -89,8 +94,8 @@ struct WatchHomeView: View {
 // MARK: - Now
 
 /// One glance: the character, how you are in words, and one line under it.
-/// Tapping it starts a minute of breathing when you are tense, and opens
-/// today's detail otherwise.
+/// Tapping it starts a minute of breathing when you are tense, measures when
+/// the last reading is old, and opens today's detail otherwise.
 private struct NowPage: View {
     @Environment(WatchModel.self) private var model
     @Environment(WatchRouter.self) private var router
@@ -130,13 +135,19 @@ private struct NowPage: View {
         let isFresh = model.freshness(at: now) == .fresh
         let needsBreak = isFresh && score.level != .low
         Button {
-            if needsBreak { router.sheet = .breathe } else { router.path.append(.detail) }
+            if !isFresh {
+                router.sheet = .measure
+            } else if needsBreak {
+                router.sheet = .breathe
+            } else {
+                router.path.append(.detail)
+            }
         } label: {
             if isFresh {
                 page(BuddyMood(score.level), title: score.level.headline,
                      detail: needsBreak ? tr("Tap me to breathe for 1 minute") : tr("Measured %@", timeAgo(score.date, now: now)))
             } else {
-                page(.unsure, title: tr("I’m not sure how you are now"), detail: tr("Last reading: %@", timeAgo(score.date, now: now)))
+                page(.unsure, title: tr("I’m not sure how you are now"), detail: tr("Last reading: %@", timeAgo(score.date, now: now)) + "\n" + tr("Tap me to measure now"))
             }
         }
         .buttonStyle(.plain)

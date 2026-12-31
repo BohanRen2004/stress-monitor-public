@@ -1,7 +1,7 @@
 import StressCore
 import SwiftUI
 
-/// The second page: what you can do and what today was like, as plain rows.
+/// The third page: what you can do and what today was like, as plain rows.
 struct TodayPage: View {
     @Environment(WatchModel.self) private var model
     @Environment(WatchRouter.self) private var router
@@ -16,6 +16,7 @@ struct TodayPage: View {
                         WatchRow(title: "HRV", value: hrv.short, number: hrv.milliseconds.map { "\($0)" }, opens: true)
                     }
                     .buttonStyle(.plain)
+                    button(tr("Measure now"), value: tr("Sit still for 1 minute")) { router.sheet = .measure }
                     button(tr("How do you feel?"), value: lastFeeling) { router.sheet = .mood }
                     button(tr("Breathe with me"), value: breathed) { router.sheet = .breathe }
                     button(tr("Today’s stress"), value: stress) { router.path.append(.detail) }
