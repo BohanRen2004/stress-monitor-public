@@ -43,6 +43,10 @@ public struct DayPlan: Sendable, Equatable {
         return isLate ? .late : .more
     }
 
+    /// Recovered well enough to push, but held back by the sleep missed over
+    /// the last week.
+    public var isHeldBackBySleep: Bool { recovery.zone == .green && level == .moderate }
+
     /// The same numbers on the 0...21 scale.
     public var strain: Double { StrainCalculator.value(trimp: load) }
     public var targetStrain: ClosedRange<Double> {

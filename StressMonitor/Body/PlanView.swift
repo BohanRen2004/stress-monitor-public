@@ -45,7 +45,7 @@ struct PlanView: View {
             if let report = model.report, let plan = report.plan {
                 VStack(spacing: 0) {
                     Buddy(mood: .rested, face: plan.recovery.zone.face, isLively: true).frame(width: 150, height: 150)
-                    Headline(title: plan.headline, detail: plan.status == .more ? nil : plan.nextStep, size: 40, theme: theme)
+                    Headline(title: plan.headline, detail: plan.status == .more ? plan.reservation : plan.nextStep, size: 40, theme: theme)
                     if let walk = plan.briskWalkMinutes, let jog = plan.jogMinutes {
                         Text(tr("Either one will do"))
                             .font(.body)
@@ -67,10 +67,11 @@ struct PlanView: View {
                     EndsBar(fraction: plan.strain / 21, low: tr("Barely moved"), high: tr("All out"),
                             tint: Palette.fixed(0x3F74E3), theme: theme,
                             target: (plan.targetStrain.lowerBound / 21)...(plan.targetStrain.upperBound / 21))
-                    SmallPrint(text: tr("The lighter part is a good target for today."), theme: theme)
-                        .padding(.top, 8)
-                        .padding(.bottom, 18)
-                    RowLine(theme: theme)
+                    // Past the target the bar covers it.
+                    if plan.status != .tooMuch {
+                        SmallPrint(text: tr("The lighter part is a good target for today."), theme: theme).padding(.top, 8)
+                    }
+                    RowLine(theme: theme).padding(.top, 18)
                     LinkRow(title: tr("Recovery"), value: plan.recovery.zone.headline, theme: theme) { router.open(.recovery) }
                     RowLine(theme: theme)
                     LinkRow(title: tr("Sleep"), value: report.today?.sleepPerformance.map(sleepAnswer) ?? tr("No reading"), theme: theme) {

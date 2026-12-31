@@ -43,6 +43,9 @@ final class DayPlanTests: XCTestCase {
 
     func testStatus() {
         XCTAssertEqual(plan(50, load: 20).status, .more)
+        XCTAssertFalse(plan(80, load: 20).isHeldBackBySleep)
+        let tired = ReadinessAdvice.make(recovery: recovery(80), sleepDebt: 3 * 3600, usualLoad: 100)
+        XCTAssertTrue(DayPlan(recovery: recovery(80), advice: tired, load: 0, isLate: false).isHeldBackBySleep)
         XCTAssertEqual(plan(50, load: 100).status, .enough)
         XCTAssertEqual(plan(50, load: 131).status, .tooMuch)
         XCTAssertEqual(plan(20, load: 0).status, .rest)

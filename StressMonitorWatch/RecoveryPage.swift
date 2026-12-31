@@ -90,7 +90,7 @@ struct PlanDetailView: View {
                         WatchRow(title: tr("Slept"), value: tr("%@, %@", formatDuration(sleep.asleep),
                                                                sleepAnswer(report.today?.sleepPerformance ?? 1)))
                     }
-                    WatchRow(title: tr("HRV while you slept"), value: tr("%@ ms", "\(Int(plan.recovery.nightlyHRVMs.rounded()))"))
+                    WatchRow(title: tr("HRV asleep"), value: tr("%@ ms", "\(Int(plan.recovery.nightlyHRVMs.rounded()))"))
                     WatchRow(title: tr("How much you’ve done"), value: plan.soFar)
                     VStack(alignment: .leading, spacing: 6) {
                         Text(plan.headline).font(.body.weight(.bold))
@@ -103,9 +103,14 @@ struct PlanDetailView: View {
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         Text(plan.nextStep).font(.footnote).foregroundStyle(.secondary)
-                        Text(tr("The lighter part is a good target for today."))
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                        if let reservation = plan.reservation {
+                            Text(reservation).font(.footnote).foregroundStyle(.secondary)
+                        }
+                        if plan.status != .tooMuch {
+                            Text(tr("The lighter part is a good target for today."))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
                         Text(tr("An estimate, not medical advice.")).font(.caption2).foregroundStyle(.secondary)
                     }
                     .fixedSize(horizontal: false, vertical: true)

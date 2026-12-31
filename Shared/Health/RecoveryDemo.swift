@@ -43,7 +43,8 @@ enum RecoveryDemo {
                 let sdnn = nightly * 0.8 * exp(random.next(in: -0.2...0.2))
                 if date <= now { hrv.append(HRVSample(date: date, sdnnMs: sdnn)) }
             }
-            let resting = short ? 64 : random.next(in: 56...60)
+            let usual = short ? 64 : random.next(in: 56...60)
+            let resting = offset == 0 && DemoLaunch.state == "rest" ? 68 : usual
             restingHR.append(RestingHRSample(date: day.addingTimeInterval(8 * 3600), bpm: resting))
 
             // Heart rate every 5 minutes while awake, with a morning run every other day.

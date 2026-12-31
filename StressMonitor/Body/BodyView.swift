@@ -472,7 +472,7 @@ struct ActivityView: View {
                     EndsBar(fraction: strain / 21, low: tr("Barely moved"), high: tr("All out"),
                             tint: Palette.fixed(0x3F74E3), theme: theme,
                             target: target.map { ($0.lowerBound / 21)...($0.upperBound / 21) })
-                    if target != nil {
+                    if target != nil, report.plan?.status != .tooMuch {
                         SmallPrint(text: tr("The lighter part is a good target for today."), theme: theme).padding(.top, 8)
                     }
                     SmallPrint(text: tr("Based on your heart rate all day. An estimate, not a medical measurement."), theme: theme)

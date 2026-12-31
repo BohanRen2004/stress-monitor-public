@@ -46,13 +46,18 @@ extension DayPlan {
         }
     }
 
+    /// Why not more, for someone who is well rested and still told to hold back.
+    var reservation: String? {
+        isHeldBackBySleep && status == .more ? tr("You’re short on sleep this week, so don’t overdo it") : nil
+    }
+
     /// The load so far in a word or two.
     var soFar: String {
         switch status {
         case .tooMuch: tr("more than enough")
         case .enough: tr("just right")
         case .rest: load > target.upperBound / 2 ? tr("getting there, slow down") : tr("still fine")
-        case .more, .late: load < target.lowerBound / 4 ? tr("not much yet") : tr("a little short")
+        case .more, .late: load < target.lowerBound / 2 ? tr("not much yet") : tr("a little short")
         }
     }
 }
