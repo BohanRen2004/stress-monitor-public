@@ -1,0 +1,3 @@
+observer_callback_time,metric,recorded_on,first_after_launch,app_state,protected_data_available,processing_start,processing_time,success,error,new_samples,newest_sample_end,sample_end_to_callback,callback_to_processing,sample_end_to_processing
+2026-12-31T16:56:45.872Z,hrv_sdnn,iPhone,true,active,true,2026-12-31T16:56:45.875Z,2026-12-31T16:56:46.009Z,true,,0,,,0.136,
+2026-12-31T16:56:48.066Z,hrv_sdnn,iPhone,false,active,true,2026-12-31T16:56:48.067Z,2026-12-31T16:56:48.080Z,true,,1,2026-12-31T16:56:08.061Z,40.005,0.014,40.019
