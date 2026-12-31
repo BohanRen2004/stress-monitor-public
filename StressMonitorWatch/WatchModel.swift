@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import StressCore
+import WatchKit
 
 @MainActor
 @Observable
@@ -28,6 +29,8 @@ final class WatchModel {
     /// Recovery and how hard to go today, worked out on the Watch from last
     /// night's readings and what the iPhone sent about the weeks before.
     private(set) var report: DailyReport?
+    /// Background refreshes leave the report out, so it has its own age.
+    private var reportedAt: Date?
     private(set) var stepsToday: Double?
     private(set) var daylightMinutesToday: Double?
     /// When the Watch last finished reading Health data.
@@ -76,7 +79,8 @@ final class WatchModel {
             }
             return await refreshing.value
         }
-        if !force, let lastRefreshed, Date.now.timeIntervalSince(lastRefreshed) < minimumAutomaticInterval {
+        let lastDone = interactive ? reportedAt : lastRefreshed
+        if !force, let lastDone, Date.now.timeIntervalSince(lastDone) < minimumAutomaticInterval {
             return
         }
         isRefreshing = true
@@ -181,7 +185,8 @@ final class WatchModel {
             usesPhoneBaseline = phoneBaseline != nil
             // Nobody sees it in the background, and it is worked out again as
             // soon as the app is on screen.
-            if interactive {
+            if interactive || WKApplication.shared().applicationState == .active {
+                reportedAt = now
                 report = try? await dailyReport(sleep: sleepSegments, history: history, stressBaseline: result.baseline, now: now)
             }
             lastRefreshed = now

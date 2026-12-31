@@ -9,6 +9,10 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Only shots whose name matches this pattern, e.g. plan|recovery"
+        default: ""
 
 permissions:
   contents: write
@@ -18,6 +22,9 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
+
+env:
+  ONLY: ${{ inputs.only }}
 
 jobs:
   screenshots:
@@ -69,6 +76,7 @@ jobs:
           xcrun simctl install "$PHONE" build/Build/Products/Debug-iphonesimulator/StressMonitor.app
           shoot() {
             name=$1; shift
+            [[ "iphone-$name" =~ $ONLY ]] || return 0
             xcrun simctl terminate "$PHONE" com.bohanren2004.stressmonitor || true
             xcrun simctl launch "$PHONE" com.bohanren2004.stressmonitor -demo YES "$@"
             sleep 6
@@ -188,6 +196,7 @@ jobs:
           xcrun simctl install "$WATCH" build/Build/Products/Debug-watchsimulator/StressMonitorWatch.app
           shoot_watch() {
             name=$1; shift
+            [[ "watch-$name" =~ $ONLY ]] || return 0
             xcrun simctl terminate "$WATCH" com.bohanren2004.stressmonitor.watchkitapp || true
             xcrun simctl launch "$WATCH" com.bohanren2004.stressmonitor.watchkitapp -demo YES "$@"
             sleep 8
@@ -237,8 +246,14 @@ jobs:
             git worktree add --detach pub
             (cd pub && git checkout --orphan screenshots && git rm -rf . >/dev/null)
           fi
-          rm -rf "pub/$folder" && mkdir -p "pub/$folder" && cp shots/*.png "pub/$folder/"
+          [ -n "$ONLY" ] || rm -rf "pub/$folder"
+          mkdir -p "pub/$folder" && cp shots/*.png "pub/$folder/"
           cd pub
           git add -A
           git commit -m "Screenshots for $SOURCE (${GITHUB_SHA::7})" || exit 0
-          git push origin screenshots
+          # Another run may have published meanwhile.
+          for attempt in 1 2 3; do
+            git push origin screenshots && exit 0
+            git pull --rebase origin screenshots
+          done
+          exit 1
