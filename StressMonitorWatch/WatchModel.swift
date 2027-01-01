@@ -178,7 +178,7 @@ final class WatchModel {
             )
             latestHeartRate = try await heartRate
             todayHRV = todayReadings.filter { $0.date >= result.dayStart }
-            lastNight = Self.currentSleep(segments: sleepSegments, now: now, calendar: calendar)
+            lastNight = SleepAnalyzer.current(segments: sleepSegments, now: now, calendar: calendar)
             // Extras for the Today cards: a missing permission must not stop the score.
             stepsToday = try? await steps
             daylightMinutesToday = try? await daylight
@@ -228,21 +228,6 @@ final class WatchModel {
             baseline: stressBaseline, overnightBaseline: overnight,
             maxHeartRate: past?.maxHeartRate ?? StrainCalculator.maxHeartRate(age: nil), history: past, calendar: calendar
         )
-    }
-
-    /// The sleep you are living on, as the iPhone's Today tab shows it: the
-    /// one that ended today, or until then the one that ended yesterday if it
-    /// ended less than 20 hours ago. Someone who sleeps from 5 AM to 2 PM
-    /// would otherwise see "No sleep recorded" all morning.
-    static func currentSleep(segments: [SleepSegment], now: Date, calendar: Calendar) -> SleepNight? {
-        if let tonight = SleepAnalyzer.night(endingOn: now, segments: segments, calendar: calendar) {
-            return tonight
-        }
-        guard let yesterday = calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: now)),
-              let last = SleepAnalyzer.night(endingOn: yesterday, segments: segments, calendar: calendar),
-              now.timeIntervalSince(last.end) < DailyAnalyzer.lastSleepLimit
-        else { return nil }
-        return last
     }
 
     #if DEBUG

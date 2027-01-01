@@ -278,13 +278,13 @@ struct SleepView: View {
                             part(tr("Light"), night.core, 0xA5A2F5),
                             part(tr("Dreaming"), night.rem, 0xFFD98A),
                             part(tr("Awake"), night.awake, 0xFFFFFF),
-                        ], theme: theme)
+                        ] + (night.unstaged >= 60 ? [part(tr("Not broken down"), night.unstaged, 0x6F7296)] : []), theme: theme)
                         .padding(.bottom, 20)
                     }
                     RowLine(theme: theme)
                     VitalFindings(readings: model.sleepVitals, theme: theme)
                     RowLine(theme: theme)
-                    FactRow(title: tr("Asleep from"), value: tr("%@ – %@", time(night.start), time(night.end)), theme: theme)
+                    FactRow(title: tr("Asleep from"), value: sleepTimes(night, day: night.end), theme: theme)
                     RowLine(theme: theme)
                     FactRow(title: tr("Sleep over the last 7 nights"),
                             // Under half an hour in a week is nothing to catch up on.
@@ -320,10 +320,18 @@ struct SleepView: View {
     private func part(_ name: String, _ duration: TimeInterval, _ color: UInt32) -> PartsBar.Part {
         PartsBar.Part(name: name, value: duration, text: formatDuration(duration), color: Palette.fixed(color))
     }
+}
 
-    private func time(_ date: Date) -> String {
-        date.formatted(.dateTime.hour().minute().locale(L10n.locale))
+/// "11:40 PM – 7:05 AM", one line for each sleep of `day`. One that was over
+/// before midnight says so, because it is not on that day's chart.
+func sleepTimes(_ night: SleepNight, day: Date) -> String {
+    func time(_ date: Date) -> String { date.formatted(.dateTime.hour().minute().locale(L10n.locale)) }
+    let midnight = Calendar.current.startOfDay(for: day)
+    return night.stretches.map { stretch in
+        let times = tr("%@ – %@", time(stretch.start), time(stretch.end))
+        return stretch.end <= midnight ? tr("%@ the evening before", times) : times
     }
+    .joined(separator: "\n")
 }
 
 /// The purple character asleep under a moon.

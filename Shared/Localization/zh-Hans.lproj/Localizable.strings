@@ -300,6 +300,8 @@
 "Nothing unusual" = "都和平时一样";
 "Your resting heart rate is up" = "安静时也偏快";
 "Asleep from" = "几点睡，几点醒";
+"%@ the evening before" = "前一天 %@";
+"Not broken down" = "没细分";
 "HRV while asleep" = "心跳间隔的变化";
 "HRV (heart rate variability)" = "心跳间隔的变化（HRV）";
 "All out" = "拼尽全力";

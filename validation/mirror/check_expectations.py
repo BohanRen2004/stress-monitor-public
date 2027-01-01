@@ -10,7 +10,7 @@ import math
 import sys
 
 from stress_mirror import (DAY, HOUR as H, HRV, Baseline, Night, Seg, analyze, build_baseline,
-                           build_overnight_baseline, is_affected_by_workout, is_asleep, median, nightly_hrv,
+                           build_overnight_baseline, is_affected_by_workout, is_asleep, median, night_ending_on, nightly_hrv,
                            overnight_hrv, report, sleep_sessions, weighted_median, weighted_spread)
 
 failures = 0
@@ -228,6 +228,12 @@ result = report(2, 16 * H, [], [HRV(8 * H, 50.0), HRV(15 * H, 30.0)], [], [], ba
 expect("no sleep records: recovery", result["today"]["recovery"][0], 55)
 expect("no sleep records: from yesterday", result["from_yesterday"], False)
 
+
+# --- Several sleeps a day, with and without stages
+split_sleep = [Seg(-29.5 * H, -26.5 * H, "asleep"), Seg(-20 * H, -16.75 * H, "core"), Seg(-9.25 * H, -6.4 * H, "core"),
+               Seg(-6.4 * H, -5.917 * H, "core"), Seg(11 * H, 13.5 * H, "asleep"), Seg(13.7 * H, 15.233 * H, "asleep")]
+expect("sleep without stages after a nap", night_ending_on(0.0, split_sleep).asleep / H, 4.033, 0.001)
+expect("three sleeps in a day", night_ending_on(-24 * H, split_sleep).asleep / H, 9.583, 0.001)
 
 # --- Before today's sleep
 def late_sleeper(now):

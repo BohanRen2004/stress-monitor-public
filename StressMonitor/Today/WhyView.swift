@@ -264,7 +264,8 @@ private struct DayFacts: View {
             let word = trends.usualSleep.map { usual in
                 compare(night.asleep - usual, least: 30 * 60, more: tr("longer than usual"), less: tr("shorter than usual"))
             }
-            facts.append(Fact(title: tr("Sleep"), value: join(formatDuration(night.asleep), word)))
+            facts.append(Fact(title: tr("Sleep"), value: join(formatDuration(night.asleep), word),
+                              detail: sleepTimes(night, day: day)))
         }
         if let steps = today.activity.first(where: { $0.day == day })?.steps {
             let usual = ActivityStanding.make(days: today.activity, today: model.demoClock ?? .now).steps.usual
@@ -416,7 +417,9 @@ private struct DayLine: View {
         }
         .chartXAxis {
             AxisMarks(values: .stride(by: .hour, count: 6)) { value in
-                AxisValueLabel {
+                // Centered on its hour; by default the label starts there
+                // and everything seems to happen an hour early.
+                AxisValueLabel(centered: false, anchor: .top) {
                     if let date = value.as(Date.self) {
                         let hour = Calendar.current.component(.hour, from: date)
                         Text(L10n.isChinese ? "\(hour):00" : clockHour(hour))

@@ -189,7 +189,7 @@ final class RobustnessTests: XCTestCase {
         XCTAssertEqual(night?.deep, 3600)
     }
 
-    func testNapsAreNotPartOfTheNight() {
+    func testNapsCountButDoNotStretchTheNight() {
         let morning = calendar.startOfDay(for: today)
         let segments = [
             // Early-evening doze the day before, 19:00–19:40.
@@ -202,8 +202,72 @@ final class RobustnessTests: XCTestCase {
         let night = SleepAnalyzer.night(endingOn: morning, segments: segments, calendar: calendar)
         XCTAssertEqual(night?.start, morning.addingTimeInterval(-3600))
         XCTAssertEqual(night?.end, morning.addingTimeInterval(6.5 * 3600))
-        XCTAssertEqual(night?.asleep, 7.5 * 3600)
+        XCTAssertEqual(night?.asleep, 7.5 * 3600 + 2 * 2400)
+        XCTAssertEqual(night?.others.count, 2)
         XCTAssertEqual(night?.efficiency, 1)
+    }
+
+    private func segment(_ from: Double, _ to: Double, _ stage: SleepStage) -> SleepSegment {
+        let midnight = calendar.startOfDay(for: today)
+        return SleepSegment(start: midnight.addingTimeInterval(from * 3600), end: midnight.addingTimeInterval(to * 3600), stage: stage)
+    }
+
+    /// Two real days: three sleeps on the first, one without stages on the
+    /// second. The nap that ended at 18:05 used to leave its last segment to
+    /// the second day, whose own sleep was then thrown out for having no
+    /// stages: "0 h 29 m" instead of 4 h 2 m.
+    private var splitSleeper: [SleepSegment] {
+        [
+            segment(-29.5, -26.5, .asleepUnspecified),                                     // 18:30–21:30 two evenings ago
+            segment(-20, -18, .core), segment(-18, -16.75, .deep),                         // 04:00–07:15
+            segment(-9.25, -7, .core), segment(-7, -6.4, .rem), segment(-6.4, -5.917, .core), // 14:45–18:05
+            segment(11, 13.5, .asleepUnspecified), segment(13.5, 13.7, .awake), segment(13.7, 15.233, .asleepUnspecified),
+        ]
+    }
+
+    func testSleepWithoutStagesCountsNextToAnEarlierNap() throws {
+        let midnight = calendar.startOfDay(for: today)
+        let second = try XCTUnwrap(SleepAnalyzer.night(endingOn: midnight, segments: splitSleeper, calendar: calendar))
+        XCTAssertEqual(second.asleep, (2.5 + 1.533) * 3600, accuracy: 1)
+        XCTAssertEqual(second.start, midnight.addingTimeInterval(11 * 3600))
+        XCTAssertFalse(second.hasStages)
+        XCTAssertTrue(second.others.isEmpty)
+
+        let first = try XCTUnwrap(SleepAnalyzer.night(endingOn: midnight.addingTimeInterval(-86400), segments: splitSleeper, calendar: calendar))
+        XCTAssertEqual(first.asleep, (3 + 3.25 + 3.333) * 3600, accuracy: 1)
+        XCTAssertEqual(first.stretches.count, 3)
+        XCTAssertEqual(first.unstaged, 3 * 3600, accuracy: 1)
+    }
+
+    func testEverySleepBelongsToOneDay() {
+        let midnight = calendar.startOfDay(for: today)
+        func day(_ from: Double, _ to: Double) -> Double {
+            let sleep = DateInterval(start: midnight.addingTimeInterval(from * 3600), end: midnight.addingTimeInterval(to * 3600))
+            return SleepAnalyzer.day(of: sleep, calendar: calendar).timeIntervalSince(midnight) / 86400
+        }
+        XCTAssertEqual(day(-1, 7), 0)     // an ordinary night
+        XCTAssertEqual(day(5, 14), 0)     // a late sleeper
+        XCTAssertEqual(day(14.75, 18.1), 0)
+        XCTAssertEqual(day(17.5, 26), 1)
+        XCTAssertEqual(day(18, 21), 1)
+        XCTAssertEqual(day(13, 21), 0)    // before a night shift
+    }
+
+    func testAnEveningDozeDoesNotReplaceTheLastSleep() {
+        let midnight = calendar.startOfDay(for: today)
+        let now = midnight.addingTimeInterval(3600)
+        let slept = segment(-19, -10, .core)
+        let doze = segment(-5, -4.5, .core)
+        func report(_ sleep: [SleepSegment]) -> DailyReport {
+            DailyAnalyzer.report(dayCount: 2, now: now, sleepSegments: sleep, hrv: [], heartRate: [], restingHR: [], workouts: [],
+                                 baseline: nil, maxHeartRate: 190, calendar: calendar)
+        }
+        XCTAssertEqual(report([slept, doze]).today?.sleep?.asleep, 9 * 3600)
+        XCTAssertTrue(report([slept, doze]).todaySleepIsFromYesterday)
+        XCTAssertEqual(SleepAnalyzer.current(segments: [slept, doze], now: now, calendar: calendar)?.asleep, 9 * 3600)
+        // Three hours is a sleep of its own, and a doze is better than nothing.
+        XCTAssertEqual(report([slept, segment(-5, -2, .core)]).today?.sleep?.asleep, 3 * 3600)
+        XCTAssertEqual(report([doze]).today?.sleep?.asleep, 1800)
     }
 
     func testShortWakeUpsStayInTheSameNight() {

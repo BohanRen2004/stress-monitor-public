@@ -38,9 +38,10 @@ public struct SleepSegment: Sendable, Equatable {
     public var duration: TimeInterval { max(0, end.timeIntervalSince(start)) }
 }
 
-/// One main sleep period.
+/// All the sleep that belongs to one day. The times describe the main sleep,
+/// the durations count naps and split sleep too, like the Health app's total.
 public struct SleepNight: Sendable, Equatable {
-    /// Start of the first and end of the last asleep segment.
+    /// Start of the first and end of the last asleep segment of the main sleep.
     public let start: Date
     public let end: Date
     public let asleep: TimeInterval
@@ -48,61 +49,131 @@ public struct SleepNight: Sendable, Equatable {
     public let rem: TimeInterval
     public let core: TimeInterval
     public let awake: TimeInterval
+    /// The day's other sleeps, oldest first.
+    public var others: [DateInterval] = []
+
+    /// The main sleep and the others, oldest first.
+    public var stretches: [DateInterval] {
+        (others + [DateInterval(start: start, end: max(start, end))]).sorted { $0.start < $1.start }
+    }
 
     /// Share of the time between falling asleep and waking up actually spent asleep.
     public var efficiency: Double {
-        let span = end.timeIntervalSince(start)
+        let span = stretches.reduce(0) { $0 + $1.duration }
         return span > 0 ? min(asleep / span, 1) : 0
     }
 
     public var hasStages: Bool { deep + rem + core > 0 }
+
+    /// Sleep recorded without stages, next to sleep that has them.
+    public var unstaged: TimeInterval { max(0, asleep - deep - rem - core) }
+
+    /// Only a short sleep the evening before `day`, not the night itself.
+    /// Until that night is over, you still live on the sleep before it.
+    func isOnlyADoze(before day: Date) -> Bool {
+        end <= day && asleep < SleepSchedule.mainSleepMinimum
+    }
 }
 
 public enum SleepAnalyzer {
     /// Asleep segments further apart than this belong to separate sleeps.
     static let sessionGap: TimeInterval = 3 * 3600
 
-    /// The main sleep that ends on `day`: of the asleep segments ending
-    /// between 18:00 the evening before and 18:00 on `day` (so a night belongs
-    /// to the morning you wake up), the longest stretch without a gap of 3
-    /// hours or more. Naps and an early-evening doze are left out, so they
-    /// can't stretch the night or its overnight HRV window.
+    /// From this hour on, falling asleep belongs to the next day.
+    static let eveningHour = 18
+
+    /// The sleep that belongs to `day`, normally the night you woke up from
+    /// that morning. A sleep that began at 18:00 or later belongs to the next
+    /// day, any other to the day it ended on. Whole sleeps are assigned, never
+    /// single segments: a nap until 18:05 must not leave its last minutes to
+    /// the next day.
+    ///
+    /// The longest stretch without a gap of 3 hours or more is the main sleep
+    /// and gives `start` and `end`, so a nap can't stretch the overnight HRV
+    /// window. The durations add up every sleep of the day.
     public static func night(endingOn day: Date, segments: [SleepSegment], calendar: Calendar = .current) -> SleepNight? {
         let startOfDay = calendar.startOfDay(for: day)
-        // Built from the calendar, not fixed hours, so DST days keep 18:00.
-        guard let evening = calendar.date(byAdding: .day, value: -1, to: startOfDay),
-              let windowStart = calendar.date(bySettingHour: 18, minute: 0, second: 0, of: evening),
-              let windowEnd = calendar.date(bySettingHour: 18, minute: 0, second: 0, of: startOfDay)
-        else { return nil }
-        let window = windowStart..<windowEnd
-        let inWindow = segments.filter { window.contains($0.end) && $0.duration > 0 }
+        // Nothing further away can belong to `day`.
+        let reach = startOfDay.addingTimeInterval(-36 * 3600)..<startOfDay.addingTimeInterval(60 * 3600)
+        let nearby = segments.filter { $0.end > reach.lowerBound && $0.start < reach.upperBound }
+        let trusted = trustedAsleep(nearby)
+        let stretches = merged(trusted.map { DateInterval(start: $0.start, end: $0.end) }, bridging: wakeUpBridge)
+            .filter { Self.day(of: $0, calendar: calendar) == startOfDay }
+        let asleep = trusted.filter { segment in
+            stretches.contains { $0.start <= segment.start && $0.end >= segment.end }
+        }
 
-        // iPhone and Watch can both write sleep for the same night. When any
-        // source recorded stages (Apple Watch), trust only those segments.
-        let staged = inWindow.filter { $0.stage.hasStageDetail }
-        let candidates = staged.isEmpty
-            ? inWindow.filter { $0.stage == .asleepUnspecified || $0.stage == .awake }
-            : inWindow.filter { $0.stage.hasStageDetail || $0.stage == .awake }
-
-        guard let session = mainSession(candidates.filter(\.stage.isAsleep)) else { return nil }
-        let start = session.map(\.start).min()!
-        let end = session.map(\.end).max()!
-        let asleepSegments = session
-        let chosen = session + candidates.filter { $0.stage == .awake && $0.end > start && $0.start < end }
+        let sessions = sleeps(asleep)
+        guard let main = sessions.max(by: { union($0) < union($1) }) else { return nil }
+        func span(_ session: [SleepSegment]) -> DateInterval {
+            DateInterval(start: session.map(\.start).min()!, end: session.map(\.end).max()!)
+        }
+        let mainSpan = span(main)
+        let spans = sessions.map(span)
+        let awake = nearby.filter { segment in
+            segment.stage == .awake && segment.duration > 0
+                && spans.contains { segment.end > $0.start && segment.start < $0.end }
+        }
 
         func total(_ stage: SleepStage) -> TimeInterval {
-            union(chosen.filter { $0.stage == stage })
+            union(asleep.filter { $0.stage == stage })
         }
 
         return SleepNight(
-            start: start,
-            end: end,
-            asleep: union(asleepSegments),
+            start: mainSpan.start,
+            end: mainSpan.end,
+            asleep: union(asleep),
             deep: total(.deep),
             rem: total(.rem),
             core: total(.core),
-            awake: total(.awake)
+            awake: union(awake),
+            others: spans.filter { $0 != mainSpan }
         )
+    }
+
+    /// The start of the day a whole sleep belongs to, see `night`.
+    static func day(of sleep: DateInterval, calendar: Calendar) -> Date {
+        let startDay = calendar.startOfDay(for: sleep.start)
+        let endDay = calendar.startOfDay(for: sleep.end)
+        // Built from the calendar, not fixed hours, so DST days keep 18:00.
+        guard calendar.component(.hour, from: sleep.start) >= eveningHour,
+              let next = calendar.date(byAdding: .day, value: 1, to: startDay) else { return endDay }
+        return max(endDay, next)
+    }
+
+    /// The sleep you are living on: today's, or until then the one that ended
+    /// yesterday if that was less than 20 hours ago. Someone who sleeps from
+    /// 5 AM to 2 PM would otherwise see no sleep all morning.
+    public static func current(segments: [SleepSegment], now: Date, calendar: Calendar = .current) -> SleepNight? {
+        let today = calendar.startOfDay(for: now)
+        let tonight = night(endingOn: today, segments: segments, calendar: calendar)
+        if let tonight, !tonight.isOnlyADoze(before: today) { return tonight }
+        guard let yesterday = calendar.date(byAdding: .day, value: -1, to: today),
+              let last = night(endingOn: yesterday, segments: segments, calendar: calendar),
+              now.timeIntervalSince(last.end) < DailyAnalyzer.lastSleepLimit
+        else { return tonight }
+        return last
+    }
+
+    /// The asleep segments to count. iPhone and Watch can both write sleep for
+    /// the same time; then only the one with stages (Apple Watch) counts. That
+    /// is decided sleep by sleep: one without stages that nothing else covers
+    /// is a real sleep, whatever was recorded earlier that day.
+    static func trustedAsleep(_ segments: [SleepSegment]) -> [SleepSegment] {
+        func intervals(_ segments: [SleepSegment]) -> [DateInterval] {
+            merged(segments.map { DateInterval(start: $0.start, end: $0.end) }, bridging: wakeUpBridge)
+        }
+        let asleep = segments.filter { $0.stage.isAsleep && $0.duration > 0 }
+        let staged = asleep.filter(\.stage.hasStageDetail)
+        let unstaged = asleep.filter { !$0.stage.hasStageDetail }
+        guard !staged.isEmpty, !unstaged.isEmpty else { return asleep }
+        let covered = intervals(staged)
+        let doubles = intervals(unstaged).filter { estimate in
+            covered.contains { $0.start < estimate.end && $0.end > estimate.start }
+        }
+        return staged + unstaged.filter { segment in
+            !doubles.contains { $0.start <= segment.start && $0.end >= segment.end }
+        }
     }
 
     /// Personal sleep need: the median of recent nights, kept between 7 and 9
@@ -124,9 +195,8 @@ public enum SleepAnalyzer {
         nights.reduce(0) { $0 + max(0, need - $1.asleep) }
     }
 
-    /// Splits asleep segments wherever there is a gap of `sessionGap` or more
-    /// and returns the stretch with the most sleep.
-    static func mainSession(_ asleep: [SleepSegment]) -> [SleepSegment]? {
+    /// Splits asleep segments wherever there is a gap of `sessionGap` or more.
+    static func sleeps(_ asleep: [SleepSegment]) -> [[SleepSegment]] {
         var sessions: [[SleepSegment]] = []
         var currentEnd: Date?
         for segment in asleep.sorted(by: { $0.start < $1.start }) {
@@ -138,7 +208,7 @@ public enum SleepAnalyzer {
                 currentEnd = segment.end
             }
         }
-        return sessions.max { union($0) < union($1) }
+        return sessions
     }
 
     // MARK: - Asleep or awake
@@ -156,16 +226,7 @@ public enum SleepAnalyzer {
     /// sleep stages (Apple Watch) and one without cover the same time, only
     /// the staged one counts, as in `night(endingOn:segments:calendar:)`.
     public static func sleepSessions(_ segments: [SleepSegment]) -> [DateInterval] {
-        let asleep = segments.filter { $0.stage.isAsleep && $0.duration > 0 }
-        let staged = merged(
-            asleep.filter(\.stage.hasStageDetail).map { DateInterval(start: $0.start, end: $0.end) },
-            bridging: 0
-        )
-        let unstaged = asleep
-            .filter { !$0.stage.hasStageDetail }
-            .map { DateInterval(start: $0.start, end: $0.end) }
-            .filter { interval in !staged.contains { $0.start < interval.end && $0.end > interval.start } }
-        return merged(staged + unstaged, bridging: wakeUpBridge)
+        merged(trustedAsleep(segments).map { DateInterval(start: $0.start, end: $0.end) }, bridging: wakeUpBridge)
     }
 
     /// Splits readings into those taken awake and those taken asleep. A

@@ -83,10 +83,10 @@ final class TrendsViewModel {
         return sleepSessions.compactMap { $0.intersection(with: window) }.filter { $0.duration > 0 }
     }
 
-    /// The main sleep that ended that day.
+    /// All the sleep that belongs to that day.
     func night(on day: Date) -> SleepNight? { nights[calendar.startOfDay(for: day)] }
 
-    /// Mean length of the main sleeps before today.
+    /// Mean sleep a day before today.
     var usualSleep: TimeInterval? {
         let today = scoresToday
         let lengths = nights.filter { $0.key < today }.map(\.value.asleep)

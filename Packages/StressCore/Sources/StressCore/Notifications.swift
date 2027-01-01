@@ -321,7 +321,7 @@ public enum NotificationPlanner {
                          performance: need > 0 ? min(last.asleep / need, 1) : 0)
     }
 
-    /// Asleep time inside `session`, counting staged records only where any exist.
+    /// Asleep time inside `session`, counting two sources for the same time once.
     static func asleepTime(in session: DateInterval, segments: [SleepSegment]) -> TimeInterval {
         let inside = segments.compactMap { segment -> SleepSegment? in
             guard segment.stage.isAsleep else { return nil }
@@ -329,8 +329,7 @@ public enum NotificationPlanner {
             let end = min(segment.end, session.end)
             return end > start ? SleepSegment(start: start, end: end, stage: segment.stage) : nil
         }
-        let staged = inside.filter(\.stage.hasStageDetail)
-        return SleepAnalyzer.union(staged.isEmpty ? inside : staged)
+        return SleepAnalyzer.union(SleepAnalyzer.trustedAsleep(inside))
     }
 
     /// The review of the waking day, due an hour before the usual bedtime.

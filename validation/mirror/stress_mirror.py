@@ -105,10 +105,18 @@ def merge(intervals, gap=0.0):
 def sleep_sessions(segments, bridge=30 * 60):
     """Every stretch of sleep, naps included. Unstaged segments count only
     where no staged segment covers the same time."""
-    staged = merge([(g.start, g.end) for g in segments if g.stage in STAGED and g.end > g.start])
-    unstaged = [(g.start, g.end) for g in segments if g.stage == "asleep" and g.end > g.start
-                and not any(s < g.end and e > g.start for s, e in staged)]
-    return merge(staged + unstaged, gap=bridge)
+    return merge([(g.start, g.end) for g in trusted_asleep(segments)], gap=bridge)
+
+
+def trusted_asleep(segments, bridge=30 * 60):
+    """SleepAnalyzer.trustedAsleep: an unstaged stretch that overlaps a staged
+    one is a second source for the same sleep and is left out."""
+    staged = [g for g in segments if g.stage in STAGED and g.end > g.start]
+    unstaged = [g for g in segments if g.stage == "asleep" and g.end > g.start]
+    covered = merge([(g.start, g.end) for g in staged], gap=bridge)
+    doubles = [(s, e) for s, e in merge([(g.start, g.end) for g in unstaged], gap=bridge)
+               if any(cs < e and ce > s for cs, ce in covered)]
+    return staged + [g for g in unstaged if not any(s <= g.start and e >= g.end for s, e in doubles)]
 
 
 def is_asleep(reading, sessions):
@@ -255,12 +263,18 @@ class Night:
 
 
 def night_ending_on(day_start, segments, session_gap=3 * HOUR):
-    """SleepAnalyzer.night: the main sleep that ends between 18:00 the evening
-    before and 18:00 on the day. `day_start` is local midnight."""
-    lo, hi = day_start - 6 * HOUR, day_start + 18 * HOUR
-    inside = [g for g in segments if lo <= g.end < hi and g.end > g.start]
-    staged = [g for g in inside if g.stage in STAGED]
-    candidates = staged if staged else [g for g in inside if g.stage == "asleep"]
+    """SleepAnalyzer.night: every sleep that belongs to the day, with the times
+    of the longest. One that began at 18:00 or later belongs to the next day,
+    any other to the day it ended on. `day_start` is local midnight."""
+    def day_of_sleep(s, e):
+        start_day, end_day = (day_start + math.floor((t - day_start) / DAY) * DAY for t in (s, e))
+        return max(end_day, start_day + DAY) if s - start_day >= 18 * HOUR else end_day
+
+    nearby = [g for g in segments if g.end > day_start - 36 * HOUR and g.start < day_start + 60 * HOUR]
+    trusted = trusted_asleep(nearby)
+    stretches = [(s, e) for s, e in merge([(g.start, g.end) for g in trusted], gap=30 * 60)
+                 if day_of_sleep(s, e) == day_start]
+    candidates = [g for g in trusted if any(s <= g.start and e >= g.end for s, e in stretches)]
     if not candidates:
         return None
     sessions, current_end = [], None
@@ -276,7 +290,7 @@ def night_ending_on(day_start, segments, session_gap=3 * HOUR):
         return sum(e - s for s, e in merge([(g.start, g.end) for g in session]))
 
     best = max(sessions, key=asleep)
-    return Night(min(g.start for g in best), max(g.end for g in best), asleep(best))
+    return Night(min(g.start for g in best), max(g.end for g in best), asleep(candidates))
 
 
 def sleep_need(nights):
@@ -382,7 +396,8 @@ def report(day_count, now, segments, hrv, rhr, workouts, baseline, overnight_bas
 
     current = dict(summaries[-1])
     from_yesterday = False
-    if current["sleep"] is None and len(summaries) >= 2:
+    doze = current["sleep"]
+    if (doze is None or (doze.end <= today and doze.asleep < 3 * HOUR)) and len(summaries) >= 2:
         previous = summaries[-2]
         if previous["sleep"] is not None and now - previous["sleep"].end < last_sleep_limit:
             current.update(sleep=previous["sleep"], performance=previous["performance"], recovery=previous["recovery"])

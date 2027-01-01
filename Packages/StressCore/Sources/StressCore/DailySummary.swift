@@ -6,7 +6,7 @@ public struct DaySummary: Sendable, Equatable, Identifiable {
 
     /// Start of the day.
     public let day: Date
-    /// The sleep that ended this morning.
+    /// All sleep of this day, see `SleepAnalyzer.night`.
     public let sleep: SleepNight?
     public let sleepNeed: TimeInterval
     public let sleepPerformance: Double?
@@ -168,7 +168,7 @@ public enum DailyAnalyzer {
         // 2 PM would otherwise see an empty screen from midnight to bedtime.
         var current = summaries.last
         var sleepIsFromYesterday = false
-        if let latest = current, latest.sleep == nil, summaries.count >= 2 {
+        if let latest = current, latest.sleep?.isOnlyADoze(before: latest.day) ?? true, summaries.count >= 2 {
             let previous = summaries[summaries.count - 2]
             if let lastSleep = previous.sleep, now.timeIntervalSince(lastSleep.end) < lastSleepLimit {
                 current = DaySummary(
